@@ -391,6 +391,16 @@ const getAuthUser = (): AuthUser | null => {
   }
 };
 
+/** เลขกลุ่มตามบัญชีรหัสผ่าน (สภา02 → 2) ถ้าอ่านเลขไม่ได้ใช้ลำดับในตาราง */
+export const councilGroupNumber = (
+  group: Pick<CouncilGroup, "accountId">,
+  index: number
+): number => {
+  const digits = /(\d+)\s*$/.exec(group.accountId || "");
+  const parsed = digits ? Number(digits[1]) : NaN;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : index + 1;
+};
+
 const zoneLabel = (zoneId?: number): string =>
   ZONES.find((zone) => zone.id === zoneId)?.label || "ยังไม่จัดเขต";
 
@@ -941,8 +951,14 @@ export default function CouncilScheduleWidget(): React.ReactElement | null {
                     <div>
                       <p className="text-sm font-bold text-indigo-700">หน้าที่ของกลุ่มคุณ</p>
                       <h3 className="mt-1 text-xl font-black text-slate-900">
-                        กลุ่ม {currentUserGroup.homeClass}: {currentUserGroup.members.join(" • ")}
+                        กลุ่มที่ {councilGroupNumber(currentUserGroup, Math.max(0, schedule.groups.findIndex((item) => item.id === currentUserGroup.id)))}
+                        {currentUserGroup.members.length > 0
+                          ? `: ${currentUserGroup.members.join(" • ")}`
+                          : ""}
                       </h3>
+                      <p className="mt-0.5 text-xs font-semibold text-slate-500">
+                        ชั้นต้นสังกัด {currentUserGroup.homeClass}
+                      </p>
                     </div>
                     <div className="rounded-xl bg-white px-4 py-3 shadow-sm">
                       {currentWeek ? (
@@ -1115,7 +1131,10 @@ export default function CouncilScheduleWidget(): React.ReactElement | null {
                               >
                                 <div className="min-w-0">
                                   <p className="font-black text-slate-900">
-                                    กลุ่ม {group.homeClass}
+                                    กลุ่มที่ {councilGroupNumber(group, schedule.groups.indexOf(group))}
+                                    <span className="ml-1.5 text-xs font-bold text-slate-400">
+                                      ({group.homeClass})
+                                    </span>
                                     {isOwnGroup && (
                                       <span className="ml-2 rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] text-white">
                                         กลุ่มของคุณ
@@ -1195,7 +1214,10 @@ export default function CouncilScheduleWidget(): React.ReactElement | null {
                               <div className="flex items-start justify-between gap-2">
                                 <div>
                                   <div className="font-black text-slate-900">
-                                    กลุ่ม {group.homeClass}
+                                    กลุ่มที่ {councilGroupNumber(group, groupIndex)}
+                                    <span className="ml-1.5 text-xs font-bold text-slate-400">
+                                      ({group.homeClass})
+                                    </span>
                                     {isOwnGroup && (
                                       <span className="ml-2 rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] text-white">
                                         กลุ่มของคุณ
