@@ -55,6 +55,7 @@ import {
   LogIn,
 } from "lucide-react";
 import PublicDashboard from "./PublicDashboard";
+import CouncilOverviewCard from "./CouncilOverviewCard";
 import {
   evictReportImages,
   loadReportImage,
@@ -1212,14 +1213,19 @@ export default function App() {
 
       <main className="max-w-[1500px] mx-auto p-4 pb-28 md:pb-4 mt-2">
         {activeTab === "overview" ? (
-          <PublicDashboard
-            inspections={inspections}
-            zones={ZONES}
-            isLoading={isLoadingData}
-            error={dataError}
-            lastUpdated={lastUpdated}
-            onRefresh={() => void fetchFromSheets(true)}
-          />
+          <>
+            {user.role === "admin" && (
+              <CouncilOverviewCard inspections={inspections} />
+            )}
+            <PublicDashboard
+              inspections={inspections}
+              zones={ZONES}
+              isLoading={isLoadingData}
+              error={dataError}
+              lastUpdated={lastUpdated}
+              onRefresh={() => void fetchFromSheets(true)}
+            />
+          </>
         ) : isLoadingData ? (
           <div className="py-20 text-center text-slate-500 font-bold flex flex-col items-center">
             <div className="w-12 h-12 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin mb-4"></div>

@@ -20,7 +20,7 @@ type AuthUser = {
   role?: string;
 };
 
-type CouncilGroup = {
+export type CouncilGroup = {
   id: string;
   accountId: string;
   homeClass: string;
@@ -28,7 +28,7 @@ type CouncilGroup = {
   members: string[];
 };
 
-type WeekPeriod = {
+export type WeekPeriod = {
   id: string;
   label: string;
   start: string;
@@ -37,7 +37,7 @@ type WeekPeriod = {
 
 type AssignmentByWeek = Record<string, Record<string, number>>;
 
-type MonthlySchedule = {
+export type MonthlySchedule = {
   key: string;
   year: number;
   month: number;
@@ -76,7 +76,7 @@ const MONTHS = [
   "ธันวาคม",
 ];
 
-const ZONES = [
+export const ZONES = [
   { id: 1, label: "เขต 1 ป.1" },
   { id: 2, label: "เขต 2 ป.2" },
   { id: 3, label: "เขต 3 ป.3" },
@@ -164,12 +164,12 @@ const parseDateKey = (value: string): Date => {
   return new Date(year, month - 1, day, 12, 0, 0, 0);
 };
 
-const formatThaiDate = (value: string): string => {
+export const formatThaiDate = (value: string): string => {
   const date = parseDateKey(value);
   return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear() + 543}`;
 };
 
-const scheduleKey = (year: number, month: number): string =>
+export const scheduleKey = (year: number, month: number): string =>
   `${year}-${pad2(month + 1)}`;
 
 const addDays = (date: Date, amount: number): Date => {
@@ -316,7 +316,7 @@ const withRoster = (groups: CouncilGroup[]): CouncilGroup[] => {
 
 const defaultGroups = (): CouncilGroup[] => withRoster(cloneGroups(DEFAULT_GROUPS));
 
-const readStore = (): ScheduleStore => {
+export const readStore = (): ScheduleStore => {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) return {};
@@ -448,7 +448,7 @@ const syncScheduleToBackend = async (schedule: MonthlySchedule): Promise<void> =
   }
 };
 /** อ่านตารางเวรล่าสุดจากเซิร์ฟเวอร์ (คืน null ถ้ายังไม่มี/รูปแบบไม่ถูกต้อง) */
-const fetchServerSchedule = async (key: string): Promise<MonthlySchedule | null> => {
+export const fetchServerSchedule = async (key: string): Promise<MonthlySchedule | null> => {
   const response = await fetch(
     `${SCHEDULE_API_URL}?action=getCouncilSchedule&key=${encodeURIComponent(key)}&refresh=${Date.now()}`,
     { method: "GET", cache: "no-store" }
