@@ -279,7 +279,12 @@ export function AttendanceCheck({
     onChange(list.length ? { total: list.length, absentIds: absent } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list, absent]);
-  if (!zoneId) return null;
+  if (!zoneId)
+    return (
+      <p className="rounded-xl border border-dashed border-emerald-300 bg-emerald-50/60 p-3 text-sm font-semibold text-emerald-800">
+        เลือกเขตพื้นที่ด้านบนก่อน แล้วรายชื่อน้องในเขตนั้นจะขึ้นมาให้เช็กชื่อตรงนี้
+      </p>
+    );
   if (error) return <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">เช็กชื่อไม่ได้: {error}</p>;
   if (!data) return <p className="text-sm text-slate-500">กำลังโหลดรายชื่อ...</p>;
   if (!list.length) return null;
