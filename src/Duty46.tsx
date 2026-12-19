@@ -1,0 +1,960 @@
+/**
+ * ส่วนเสริม 4+6 โมเดล: ครูเวร ครูประจำชั้น ผอ. การเช็กชื่อทำเวร วันหยุด
+ * และหน้าผลการประเมินโครงงาน
+ * ข้อมูลทั้งหมดอยู่ใน Google Sheet (ชีต Students / Teachers / Holidays /
+ * Attendance / DutyCheck / Acknowledge) ผ่าน Apps Script ไฟล์ Duty46.gs
+ * รายชื่อนักเรียนไม่เคยถูกเขียนลงในโค้ดนี้
+ */
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  BarChart3,
+  CalendarDays,
+  CheckCircle,
+  ClipboardCheck,
+  Database,
+  LogOut,
+  Megaphone,
+  Plus,
+  Save,
+  Star,
+  Trash2,
+  UserCheck,
+  Users,
+} from "lucide-react";
+import { formatDateKey, parseLocalDate } from "./date-utils";
+
+export const API_URL =
+  "https://script.google.com/macros/s/AKfycbwfmqSlIqJ0-2CoAQ1Uv7nrL47x3zsqToUWP0brNiHBnJGFIvz450w33ANBmltvOjNPTg/exec";
+const SESSION_KEY = "cleaning_server_session";
+const TEACHER_PICK_KEY = "duty46_teacher_id";
+
+export const ZONE_GRADES = ["ป.1", "ป.2", "ป.3", "ป.4", "ป.5", "ป.6", "ม.1", "ม.2", "ม.3"];
+const DAY_NAMES = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+const TARGET = 80;
+// เริ่มโครงงานตามแบบรายงาน กสศ.
+export const PROJECT_START = "2026-12-01";
+
+export type Student46 = { id: string; grade: string; zoneId: number; prefix: string; first: string; last: string; active: boolean };
+export type Teacher46 = { id: string; name: string; homeroom: string[]; dutyDays: string[]; role: string };
+export type Holiday46 = { date: string; name: string; note?: string };
+type Attendance46 = { date: string; zoneId: number; present: number; total: number; absentIds: string[]; by: string };
+type Duty46 = { date: string; teacherId: string; comment: string; type: string };
+type Ack46 = { weekStart: string; personId: string; role: string; grade: string };
+export type Data46 = {
+  me: { role: string; id: string };
+  teachers: Teacher46[];
+  holidays: Holiday46[];
+  attendance: Attendance46[];
+  duty: Duty46[];
+  ack: Ack46[];
+  students?: Student46[];
+  passwordSet?: { teacher: boolean; director: boolean };
+};
+export type Inspection46 = { date: string; zoneId: string | number; score: string | number | null; status: string };
+
+// ---------------------------------------------------------------- API
+export const api46 = async <T,>(action: string, payload: Record<string, unknown> = {}): Promise<T> => {
+  const res = await fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action, ...payload }),
+  });
+  const result = (await res.json()) as { status?: string; message?: string; data?: T };
+  if (result.status !== "success") throw new Error(result.message || "ทำรายการไม่สำเร็จ");
+  return result.data as T;
+};
+
+const get46 = async <T,>(action: string): Promise<T> => {
+  const res = await fetch(`${API_URL}?action=${action}&refresh=${Date.now()}`, { cache: "no-store" });
+  const result = (await res.json()) as { status?: string; data?: T };
+  if (result.status !== "success") throw new Error("โหลดข้อมูลไม่สำเร็จ");
+  return result.data as T;
+};
+
+let dataCache: { at: number; data: Data46 } | null = null;
+const listeners = new Set<() => void>();
+export const invalidate46 = () => {
+  dataCache = null;
+  listeners.forEach((fn) => fn());
+};
+
+export const useData46 = (enabled = true) => {
+  const [data, setData] = useState<Data46 | null>(dataCache?.data ?? null);
+  const [error, setError] = useState("");
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const fn = () => setTick((n) => n + 1);
+    listeners.add(fn);
+    return () => void listeners.delete(fn);
+  }, []);
+  useEffect(() => {
+    if (!enabled) return;
+    if (dataCache && Date.now() - dataCache.at < 60_000) {
+      setData(dataCache.data);
+      return;
+    }
+    let alive = true;
+    api46<Data46>("get46Data")
+      .then((d) => {
+        dataCache = { at: Date.now(), data: d };
+        if (alive) {
+          setData(d);
+          setError("");
+        }
+      })
+      .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : "โหลดข้อมูลไม่สำเร็จ"));
+    return () => {
+      alive = false;
+    };
+  }, [enabled, tick]);
+  return { data, error, reload: invalidate46 };
+};
+
+// วันหยุด: โหลดแบบสาธารณะ (ไม่มีข้อมูลส่วนตัว) ใช้ในปฏิทินทุกบทบาท
+let holidayCache: Holiday46[] | null = null;
+const holidayListeners = new Set<(h: Holiday46[]) => void>();
+export const useHolidays46 = (): Set<string> => {
+  const [list, setList] = useState<Holiday46[]>(holidayCache ?? []);
+  useEffect(() => {
+    holidayListeners.add(setList);
+    if (!holidayCache) {
+      get46<Holiday46[]>("getHolidays46")
+        .then((h) => {
+          holidayCache = h;
+          holidayListeners.forEach((fn) => fn(h));
+        })
+        .catch(() => undefined);
+    }
+    return () => void holidayListeners.delete(setList);
+  }, []);
+  return useMemo(() => new Set(list.map((h) => h.date)), [list]);
+};
+
+// ---------------------------------------------------------------- dates
+export const todayKey = () => formatDateKey(new Date());
+const addDays = (key: string, n: number) => {
+  const d = parseLocalDate(key);
+  d.setDate(d.getDate() + n);
+  return formatDateKey(d);
+};
+export const weekStartOf = (key: string) => {
+  const d = parseLocalDate(key);
+  const dow = d.getDay();
+  return addDays(key, dow === 0 ? -6 : 1 - dow);
+};
+const thaiDate = (key: string) =>
+  parseLocalDate(key).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" });
+const schoolDays = (from: string, to: string, holidays: Set<string>) => {
+  const out: string[] = [];
+  for (let k = from; k <= to; k = addDays(k, 1)) {
+    const dow = parseLocalDate(k).getDay();
+    if (dow >= 1 && dow <= 5 && !holidays.has(k)) out.push(k);
+    if (out.length > 400) break;
+  }
+  return out;
+};
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
+
+// ---------------------------------------------------------------- login
+export const login46 = async (who: "teacher" | "director", password: string, teacherId?: string) => {
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "login46", who, password, teacherId }),
+    });
+    const r = (await res.json()) as { status?: string; message?: string; token?: string; role?: string; id?: string; expiresInSeconds?: number };
+    if (r.status === "success" && r.token && (r.role === "teacher" || r.role === "director")) {
+      localStorage.setItem(
+        SESSION_KEY,
+        JSON.stringify({ token: r.token, role: r.role, id: r.id, expiresAt: Date.now() + ((r.expiresInSeconds ?? 21600) - 60) * 1000 })
+      );
+      if (r.role === "teacher" && r.id) localStorage.setItem(TEACHER_PICK_KEY, r.id);
+      invalidate46();
+      return { ok: true as const, role: r.role as "teacher" | "director", id: r.id };
+    }
+    return { ok: false as const, message: r.message || "เข้าสู่ระบบไม่สำเร็จ" };
+  } catch {
+    return { ok: false as const, message: "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่อีกครั้ง" };
+  }
+};
+
+const btn = "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 font-bold transition disabled:opacity-50";
+const card = "rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5";
+
+export function StaffLoginForm({ onLogin }: { onLogin: (u: { role: "teacher" | "director"; id?: string }) => void }) {
+  const [who, setWho] = useState<"teacher" | "director">("teacher");
+  const [names, setNames] = useState<Array<{ id: string; name: string }>>([]);
+  const [teacherId, setTeacherId] = useState(() => {
+    try {
+      return localStorage.getItem(TEACHER_PICK_KEY) || "";
+    } catch {
+      return "";
+    }
+  });
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    get46<Array<{ id: string; name: string }>>("getTeacherNames46").then(setNames).catch(() => setError("โหลดรายชื่อครูไม่สำเร็จ"));
+  }, []);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (who === "teacher" && !teacherId) return setError("กรุณาเลือกชื่อครู");
+    if (!password) return setError("กรุณากรอกรหัสผ่าน");
+    setBusy(true);
+    setError("");
+    const r = await login46(who, password, teacherId);
+    setBusy(false);
+    if (r.ok) onLogin({ role: r.role, id: r.id });
+    else setError(r.message);
+  };
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <div className="grid grid-cols-2 gap-2">
+        {(["teacher", "director"] as const).map((w) => (
+          <button
+            key={w}
+            type="button"
+            onClick={() => setWho(w)}
+            className={`rounded-xl border-2 py-3 font-bold ${who === w ? "border-emerald-500 bg-emerald-50 text-emerald-700" : "border-slate-200 text-slate-500"}`}
+          >
+            {w === "teacher" ? "ครู" : "ผอ."}
+          </button>
+        ))}
+      </div>
+      {who === "teacher" && (
+        <label className="block">
+          <span className="mb-1 block text-sm font-semibold">ชื่อครู</span>
+          <select
+            id="duty46-teacher"
+            value={teacherId}
+            onChange={(e) => setTeacherId(e.target.value)}
+            className="w-full rounded-xl border border-slate-300 bg-white p-3 text-base"
+          >
+            <option value="">-- เลือกชื่อของคุณ --</option>
+            {names.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label className="block">
+        <span className="mb-1 block text-sm font-semibold">{who === "teacher" ? "รหัสผ่านสำหรับครู" : "รหัสผ่าน ผอ."}</span>
+        <input
+          id="duty46-password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          className="w-full rounded-xl border border-slate-300 p-3 text-base"
+        />
+      </label>
+      {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      <button type="submit" disabled={busy} className={`${btn} w-full bg-emerald-600 text-white hover:bg-emerald-700`}>
+        {busy ? "กำลังตรวจสอบ..." : "เข้าสู่ระบบ"}
+      </button>
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------- เช็กชื่อ (สภา)
+export function AttendanceCheck({
+  zoneId,
+  onChange,
+}: {
+  zoneId: string;
+  onChange: (v: { total: number; absentIds: string[] } | null) => void;
+}) {
+  const { data, error } = useData46(Boolean(zoneId));
+  const list = useMemo(
+    () => (data?.students ?? []).filter((s) => s.active && s.zoneId === Number(zoneId)),
+    [data, zoneId]
+  );
+  const [absent, setAbsent] = useState<string[]>([]);
+  useEffect(() => setAbsent([]), [zoneId]);
+  useEffect(() => {
+    onChange(list.length ? { total: list.length, absentIds: absent } : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list, absent]);
+  if (!zoneId) return null;
+  if (error) return <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">เช็กชื่อไม่ได้: {error}</p>;
+  if (!data) return <p className="text-sm text-slate-500">กำลังโหลดรายชื่อ...</p>;
+  if (!list.length) return null;
+  const toggle = (id: string) => setAbsent((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
+  return (
+    <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <span className="text-sm font-semibold">เช็กชื่อน้องที่มาทำเวร</span>
+        <span className="text-sm font-bold text-emerald-700">
+          มา {list.length - absent.length} / {list.length} คน
+        </span>
+      </div>
+      <p className="mb-2 text-xs text-slate-600">ติ๊กว่ามาไว้ทุกคนแล้ว แตะเฉพาะคนที่ไม่มา</p>
+      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+        {list.map((s) => {
+          const out = absent.includes(s.id);
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => toggle(s.id)}
+              className={`flex min-h-[44px] items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm ${
+                out ? "border-red-300 bg-red-50 text-red-700" : "border-emerald-200 bg-white text-slate-800"
+              }`}
+            >
+              <span>
+                {s.first} {s.last}
+              </span>
+              <span className="shrink-0 font-bold">{out ? "ไม่มา" : "มา ✓"}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export const saveAttendance46 = (date: string, zoneId: number, v: { total: number; absentIds: string[] }) =>
+  api46("saveAttendance46", { date, zoneId, total: v.total, absentIds: v.absentIds }).then(() => invalidate46());
+
+// ---------------------------------------------------------------- ตัวช่วยคำนวณ
+const latestByDayZone = (inspections: Inspection46[], from: string, to: string) => {
+  const m = new Map<string, Inspection46>();
+  inspections.forEach((i) => {
+    const k = formatDateKey(i.date);
+    if (k < from || k > to || i.status === "rejected") return;
+    m.set(`${k}_${Number(i.zoneId)}`, i);
+  });
+  return [...m.values()];
+};
+
+const zoneScores = (inspections: Inspection46[], from: string, to: string) =>
+  ZONE_GRADES.map((g, idx) => {
+    const list = latestByDayZone(inspections, from, to).filter((i) => Number(i.zoneId) === idx + 1);
+    const sum = list.reduce((a, i) => a + (Number(i.score) || 0), 0);
+    return { zone: idx + 1, grade: g, count: list.length, percent: list.length ? Math.round((sum / (list.length * 3)) * 100) : null };
+  });
+
+export const computeIndicators = (
+  data: Data46,
+  inspections: Inspection46[],
+  from: string,
+  to: string
+) => {
+  const holidays = new Set(data.holidays.map((h) => h.date));
+  const days = schoolDays(from, to, holidays);
+  const teachers = data.teachers.filter((t) => t.role === "teacher");
+  const director = data.teachers.find((t) => t.role === "director");
+
+  const att = data.attendance.filter((a) => a.date >= from && a.date <= to);
+  const attPct = pct(att.reduce((s, a) => s + a.present, 0), att.reduce((s, a) => s + a.total, 0));
+
+  const insp = latestByDayZone(inspections, from, to);
+  const scorePct = insp.length ? Math.round((insp.reduce((s, i) => s + (Number(i.score) || 0), 0) / (insp.length * 3)) * 100) : null;
+  const coverage = pct(insp.filter((i) => days.includes(formatDateKey(i.date))).length, days.length * 9);
+
+  let dutyDue = 0;
+  let dutyDone = 0;
+  days.forEach((d) => {
+    const dayName = DAY_NAMES[parseLocalDate(d).getDay()];
+    teachers.forEach((t) => {
+      if (!t.dutyDays.includes(dayName)) return;
+      dutyDue += 1;
+      if (data.duty.some((x) => x.date === d && x.type === "duty" && x.teacherId === t.id)) dutyDone += 1;
+    });
+  });
+
+  const weeks = [...new Set(days.map(weekStartOf))].filter((w) => w <= weekStartOf(to));
+  const homeroom = teachers.filter((t) => t.homeroom.length);
+  let ackDue = 0;
+  let ackDone = 0;
+  weeks.forEach((w) =>
+    homeroom.forEach((t) => {
+      ackDue += 1;
+      if (data.ack.some((a) => a.weekStart === w && a.personId === t.id)) ackDone += 1;
+    })
+  );
+  const dirDone = weeks.filter((w) => data.ack.some((a) => a.weekStart === w && (a.role === "director" || a.personId === director?.id))).length;
+  const mondays = days.filter((d) => parseLocalDate(d).getDay() === 1);
+  const announced = mondays.filter((d) => data.duty.some((x) => x.date === d && x.type === "announce")).length;
+
+  return {
+    days: days.length,
+    weeks: weeks.length,
+    coverage,
+    rows: [
+      { project: "นักเรียน", label: "นักเรียนช่วยกันทำเวรทุกเช้า (จากการเช็กชื่อของสภา)", value: attPct, detail: `${att.length} ครั้งที่เช็กชื่อ` },
+      { project: "นักเรียน", label: "9 เขตได้คะแนนตรวจเวรเฉลี่ย", value: scorePct, detail: `${insp.length} ผลตรวจ` },
+      { project: "ครู", label: "ครูเวรมาดูแลการทำเวรตามตาราง", value: pct(dutyDone, dutyDue), detail: `${dutyDone}/${dutyDue} วันเวร` },
+      { project: "ครู", label: "ครูประจำชั้นติดตามผลตรวจเวรทุกสัปดาห์", value: pct(ackDone, ackDue), detail: `${ackDone}/${ackDue} ครั้ง` },
+      { project: "ผอ.", label: "ผู้บริหารติดตามผลตรวจเวรรายสัปดาห์", value: pct(dirDone, weeks.length), detail: `${dirDone}/${weeks.length} สัปดาห์` },
+      { project: "ผอ.", label: "ชื่นชมเขตดีเด่นหน้าเสาธงทุกวันจันทร์", value: pct(announced, mondays.length), detail: `${announced}/${mondays.length} วันจันทร์` },
+    ],
+  };
+};
+
+const Meter = ({ value }: { value: number | null }) => (
+  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+    <div
+      className={`h-full rounded-full ${value === null ? "" : value >= TARGET ? "bg-emerald-500" : "bg-amber-400"}`}
+      style={{ width: `${Math.min(100, value ?? 0)}%` }}
+    />
+  </div>
+);
+
+// ---------------------------------------------------------------- หน้าผลการประเมินโครงงาน
+export function ProjectEvaluation46({ inspections }: { inspections: Inspection46[] }) {
+  const { data, error } = useData46();
+  const [from, setFrom] = useState(PROJECT_START);
+  const [to, setTo] = useState(todayKey());
+  const result = useMemo(() => (data ? computeIndicators(data, inspections, from, to) : null), [data, inspections, from, to]);
+  const base = useMemo(() => {
+    const list = latestByDayZone(inspections, "2026-05-01", "2026-10-15");
+    return list.length ? Math.round((list.reduce((s, i) => s + (Number(i.score) || 0), 0) / (list.length * 3)) * 100) : null;
+  }, [inspections]);
+  if (error) return <p className={card}>โหลดข้อมูลไม่สำเร็จ: {error}</p>;
+  if (!data || !result) return <p className={card}>กำลังคำนวณผลการประเมิน...</p>;
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      <div className={card}>
+        <h2 className="mb-1 flex items-center gap-2 text-xl font-bold">
+          <BarChart3 className="text-emerald-600" /> ผลการประเมินโครงงานคุณธรรม 4+6
+        </h2>
+        <p className="mb-3 text-sm text-slate-500">เกณฑ์ผ่านทุกข้อ ร้อยละ {TARGET} ขึ้นไป คำนวณจากข้อมูลในระบบโดยอัตโนมัติ ไม่นับวันหยุดและเสาร์-อาทิตย์</p>
+        <div className="flex flex-wrap gap-3 text-sm">
+          <label>
+            ตั้งแต่{" "}
+            <input id="eval46-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border p-2 text-base" />
+          </label>
+          <label>
+            ถึง <input id="eval46-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-lg border p-2 text-base" />
+          </label>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3 text-center sm:grid-cols-3">
+          <div className="rounded-xl bg-slate-50 p-3">
+            <div className="text-2xl font-bold">{result.days}</div>
+            <div className="text-xs text-slate-500">วันเรียน</div>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-3">
+            <div className="text-2xl font-bold">{result.coverage ?? "-"}%</div>
+            <div className="text-xs text-slate-500">สภาตรวจครอบคลุม</div>
+          </div>
+          <div className="col-span-2 rounded-xl bg-slate-50 p-3 sm:col-span-1">
+            <div className="text-2xl font-bold">{base ?? "-"}%</div>
+            <div className="text-xs text-slate-500">คะแนนเฉลี่ยภาคเรียนที่ 1 (จุดตั้งต้น)</div>
+          </div>
+        </div>
+      </div>
+      {result.rows.map((r) => (
+        <div key={r.label} className={card}>
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <span className="mr-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">โครงงาน{r.project}</span>
+              <span className="font-semibold">{r.label}</span>
+            </div>
+            <span className={`text-xl font-bold ${r.value === null ? "text-slate-400" : r.value >= TARGET ? "text-emerald-600" : "text-amber-600"}`}>
+              {r.value === null ? "ยังไม่มีข้อมูล" : `${r.value}% ${r.value >= TARGET ? "ผ่าน" : "ยังไม่ผ่าน"}`}
+            </span>
+          </div>
+          <Meter value={r.value} />
+          <p className="mt-1 text-xs text-slate-500">{r.detail}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- หน้าของครู / ผอ.
+export function StaffApp46({
+  user,
+  inspections,
+  onLogout,
+}: {
+  user: { role: "teacher" | "director"; id?: string };
+  inspections: Inspection46[];
+  onLogout: () => void;
+}) {
+  const { data, error } = useData46();
+  const [tab, setTab] = useState<"home" | "eval">("home");
+  const me = data?.teachers.find((t) => t.id === (data?.me.id || user.id));
+  return (
+    <div className="min-h-screen bg-slate-50 pb-10 text-slate-800">
+      <header className="sticky top-0 z-40 bg-emerald-600 p-3 text-white shadow-md">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="font-bold leading-tight">ระบบตรวจเวรทำความสะอาด</h1>
+            <p className="truncate text-xs text-emerald-100">{user.role === "director" ? "ผู้อำนวยการ" : me?.name || "ครู"}</p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            {user.role === "director" && (
+              <button type="button" onClick={() => setTab(tab === "home" ? "eval" : "home")} className="rounded-xl bg-emerald-700 px-3 py-2 text-sm font-bold">
+                {tab === "home" ? "ผลการประเมิน" : "สรุปสัปดาห์"}
+              </button>
+            )}
+            <button type="button" onClick={onLogout} className="rounded-xl bg-emerald-700 p-2" aria-label="ออกจากระบบ">
+              <LogOut className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-4xl space-y-4 p-4">
+        {error && <p className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
+        {!data && !error && <p className="py-10 text-center text-slate-500">กำลังโหลดข้อมูล...</p>}
+        {data && tab === "eval" && <ProjectEvaluation46 inspections={inspections} />}
+        {data && tab === "home" && user.role === "teacher" && me && <TeacherHome data={data} me={me} inspections={inspections} />}
+        {data && tab === "home" && user.role === "director" && <DirectorHome data={data} inspections={inspections} />}
+      </main>
+    </div>
+  );
+}
+
+const ZoneTodayGrid = ({ inspections, date }: { inspections: Inspection46[]; date: string }) => {
+  const done = new Set(latestByDayZone(inspections, date, date).map((i) => Number(i.zoneId)));
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {ZONE_GRADES.map((g, i) => (
+        <div key={g} className={`rounded-lg border p-2 text-center text-sm ${done.has(i + 1) ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-amber-300 bg-amber-50 text-amber-800"}`}>
+          <div className="font-bold">เขต {i + 1}</div>
+          <div className="text-xs">{g} · {done.has(i + 1) ? "ตรวจแล้ว" : "ยังไม่ตรวจ"}</div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+function TeacherHome({ data, me, inspections }: { data: Data46; me: Teacher46; inspections: Inspection46[] }) {
+  const today = todayKey();
+  const holidays = new Set(data.holidays.map((h) => h.date));
+  const dayName = DAY_NAMES[parseLocalDate(today).getDay()];
+  const isSchoolDay = schoolDays(today, today, holidays).length === 1;
+  const onDuty = isSchoolDay && me.dutyDays.includes(dayName);
+  const done = data.duty.find((d) => d.date === today && d.type === "duty" && d.teacherId === me.id);
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const week = weekStartOf(today);
+  const nextDuty = (() => {
+    for (let k = addDays(today, 1), i = 0; i < 21; i++, k = addDays(k, 1)) {
+      if (schoolDays(k, k, holidays).length && me.dutyDays.includes(DAY_NAMES[parseLocalDate(k).getDay()])) return k;
+    }
+    return "";
+  })();
+  const saveDuty = async () => {
+    setBusy(true);
+    try {
+      await api46("saveDuty46", { date: today, type: "duty", comment });
+      setMsg("บันทึกการดูเวรแล้ว ขอบคุณครับ");
+      invalidate46();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
+    }
+    setBusy(false);
+  };
+  return (
+    <>
+      <section className={`${card} border-t-4 border-t-blue-500`}>
+        <h2 className="mb-2 flex items-center gap-2 text-lg font-bold">
+          <ClipboardCheck className="text-blue-600" /> ครูเวรประจำวัน
+        </h2>
+        {onDuty ? (
+          <div className="space-y-3">
+            <p className="font-semibold">วันนี้ (วัน{dayName}) ครูเป็นครูเวร</p>
+            <ZoneTodayGrid inspections={inspections} date={today} />
+            <p className="text-xs text-slate-500">เขตสีเหลืองยังไม่มีพี่สภาตรวจ ครูช่วยเตือนพี่สภาได้</p>
+            {done ? (
+              <p className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 font-bold text-emerald-700">
+                <CheckCircle className="h-5 w-5" /> ดูเวรวันนี้แล้ว
+              </p>
+            ) : (
+              <>
+                <textarea
+                  id="duty46-comment"
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder="คำชมหรือคำแนะนำสั้น ๆ (ไม่บังคับ)"
+                  className="w-full rounded-xl border p-3 text-base"
+                  rows={2}
+                />
+                <button type="button" disabled={busy} onClick={saveDuty} className={`${btn} w-full bg-blue-600 text-white`}>
+                  <CheckCircle className="h-5 w-5" /> ดูเวรแล้ว
+                </button>
+              </>
+            )}
+          </div>
+        ) : (
+          <p className="text-slate-600">
+            วันนี้ครูไม่ได้เป็นครูเวร{nextDuty ? ` · เวรครั้งถัดไป วัน${DAY_NAMES[parseLocalDate(nextDuty).getDay()]}ที่ ${thaiDate(nextDuty)}` : ""}
+          </p>
+        )}
+        {msg && <p className="mt-2 text-sm text-emerald-700">{msg}</p>}
+      </section>
+      {me.homeroom.map((g) => (
+        <HomeroomCard key={g} grade={g} week={week} data={data} me={me} inspections={inspections} />
+      ))}
+    </>
+  );
+}
+
+function HomeroomCard({ grade, week, data, me, inspections }: { grade: string; week: string; data: Data46; me: Teacher46; inspections: Inspection46[] }) {
+  const zone = ZONE_GRADES.indexOf(grade) + 1;
+  const end = addDays(week, 4);
+  const score = zoneScores(inspections, week, end)[zone - 1];
+  const att = data.attendance.filter((a) => a.zoneId === zone && a.date >= week && a.date <= end);
+  const attPct = pct(att.reduce((s, a) => s + a.present, 0), att.reduce((s, a) => s + a.total, 0));
+  const acked = data.ack.some((a) => a.weekStart === week && a.personId === me.id && a.grade === grade);
+  const [busy, setBusy] = useState(false);
+  const ack = async () => {
+    setBusy(true);
+    try {
+      await api46("saveAck46", { weekStart: week, grade });
+      invalidate46();
+    } catch {
+      // แสดงปุ่มเดิมไว้ให้กดใหม่
+    }
+    setBusy(false);
+  };
+  if (zone < 1) return null;
+  return (
+    <section className={`${card} border-t-4 border-t-violet-500`}>
+      <h2 className="mb-1 flex items-center gap-2 text-lg font-bold">
+        <Users className="text-violet-600" /> ห้อง {grade} (เขต {zone}) สัปดาห์นี้
+      </h2>
+      <p className="mb-3 text-xs text-slate-500">สัปดาห์เริ่ม {thaiDate(week)}</p>
+      <div className="mb-3 grid grid-cols-2 gap-3 text-center">
+        <div className="rounded-xl bg-slate-50 p-3">
+          <div className="text-2xl font-bold">{score.percent ?? "-"}%</div>
+          <div className="text-xs text-slate-500">คะแนนเวร ({score.count} วันที่ตรวจ)</div>
+        </div>
+        <div className="rounded-xl bg-slate-50 p-3">
+          <div className="text-2xl font-bold">{attPct ?? "-"}%</div>
+          <div className="text-xs text-slate-500">มาทำเวร ({att.length} วันที่เช็กชื่อ)</div>
+        </div>
+      </div>
+      {acked ? (
+        <p className="flex items-center gap-2 rounded-xl bg-violet-50 p-3 font-bold text-violet-700">
+          <CheckCircle className="h-5 w-5" /> รับทราบผลสัปดาห์นี้แล้ว
+        </p>
+      ) : (
+        <button type="button" disabled={busy} onClick={ack} className={`${btn} w-full bg-violet-600 text-white`}>
+          <UserCheck className="h-5 w-5" /> รับทราบผลห้อง
+        </button>
+      )}
+    </section>
+  );
+}
+
+function DirectorHome({ data, inspections }: { data: Data46; inspections: Inspection46[] }) {
+  const today = todayKey();
+  const week = weekStartOf(today);
+  const end = addDays(week, 4);
+  const holidays = new Set(data.holidays.map((h) => h.date));
+  const days = schoolDays(week, today < end ? today : end, holidays);
+  const scores = zoneScores(inspections, week, end);
+  const top = scores.filter((s) => s.percent !== null).sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0)).slice(0, 3);
+  const checked = latestByDayZone(inspections, week, end).length;
+  const dutyCount = data.duty.filter((d) => d.type === "duty" && d.date >= week && d.date <= end).length;
+  const acked = data.ack.some((a) => a.weekStart === week && a.role === "director");
+  const [busy, setBusy] = useState(false);
+  const ack = async () => {
+    setBusy(true);
+    try {
+      await api46("saveAck46", { weekStart: week });
+      invalidate46();
+    } catch {
+      // กดใหม่ได้
+    }
+    setBusy(false);
+  };
+  return (
+    <>
+      <section className={`${card} border-t-4 border-t-orange-500`}>
+        <h2 className="mb-1 flex items-center gap-2 text-lg font-bold">
+          <CalendarDays className="text-orange-600" /> สรุปสัปดาห์นี้
+        </h2>
+        <p className="mb-3 text-xs text-slate-500">สัปดาห์เริ่ม {thaiDate(week)}</p>
+        <div className="mb-3 grid grid-cols-2 gap-3 text-center">
+          <div className="rounded-xl bg-slate-50 p-3">
+            <div className="text-2xl font-bold">{pct(checked, days.length * 9) ?? "-"}%</div>
+            <div className="text-xs text-slate-500">สภาตรวจครอบคลุม</div>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-3">
+            <div className="text-2xl font-bold">{dutyCount}</div>
+            <div className="text-xs text-slate-500">ครั้งที่ครูเวรมาดูเวร</div>
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          {scores.map((s) => (
+            <div key={s.zone} className="grid grid-cols-[5.5rem_1fr_3rem] items-center gap-2 text-sm">
+              <span>
+                เขต {s.zone} <span className="text-slate-500">{s.grade}</span>
+              </span>
+              <Meter value={s.percent} />
+              <span className="text-right font-bold">{s.percent ?? "-"}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className={`${card} border-t-4 border-t-amber-400`}>
+        <h2 className="mb-2 flex items-center gap-2 text-lg font-bold">
+          <Star className="text-amber-500" /> เขตใสปิ๊งประจำสัปดาห์
+        </h2>
+        {top.length ? (
+          <ol className="space-y-1">
+            {top.map((s, i) => (
+              <li key={s.zone} className="flex justify-between rounded-lg bg-amber-50 p-2 font-semibold">
+                <span>
+                  {i + 1}. เขต {s.zone} ({s.grade})
+                </span>
+                <span>{s.percent}%</span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="text-slate-500">ยังไม่มีผลตรวจสัปดาห์นี้</p>
+        )}
+      </section>
+      {acked ? (
+        <p className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 font-bold text-emerald-700">
+          <CheckCircle className="h-5 w-5" /> ผอ. ดูสรุปสัปดาห์นี้แล้ว
+        </p>
+      ) : (
+        <button type="button" disabled={busy} onClick={ack} className={`${btn} w-full bg-orange-600 text-white`}>
+          <CheckCircle className="h-5 w-5" /> ดูแล้ว
+        </button>
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- ประกาศเขตใสปิ๊ง (สภา วันจันทร์)
+export function MondayAnnounce46({ inspections }: { inspections: Inspection46[] }) {
+  const today = todayKey();
+  const isMonday = parseLocalDate(today).getDay() === 1;
+  const { data } = useData46(isMonday);
+  const [busy, setBusy] = useState(false);
+  if (!isMonday || !data) return null;
+  const lastWeek = addDays(weekStartOf(today), -7);
+  const top = zoneScores(inspections, lastWeek, addDays(lastWeek, 4))
+    .filter((s) => s.percent !== null)
+    .sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0))
+    .slice(0, 3);
+  const done = data.duty.some((d) => d.date === today && d.type === "announce");
+  return (
+    <div className="mx-auto mb-4 max-w-2xl rounded-xl border border-amber-200 bg-amber-50 p-4">
+      <h3 className="mb-2 flex items-center gap-2 font-bold">
+        <Megaphone className="h-5 w-5 text-amber-600" /> วันจันทร์: ประกาศเขตใสปิ๊งของสัปดาห์ที่แล้ว
+      </h3>
+      <p className="mb-3 text-sm">{top.length ? top.map((s, i) => `${i + 1}. เขต ${s.zone} (${s.grade}) ${s.percent}%`).join("  ·  ") : "สัปดาห์ที่แล้วยังไม่มีผลตรวจ"}</p>
+      {done ? (
+        <p className="font-bold text-emerald-700">ประกาศหน้าเสาธงแล้ว</p>
+      ) : (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await api46("saveDuty46", { date: today, type: "announce" });
+              invalidate46();
+            } catch {
+              // กดใหม่ได้
+            }
+            setBusy(false);
+          }}
+          className={`${btn} bg-amber-500 text-white`}
+        >
+          <Megaphone className="h-5 w-5" /> ประกาศแล้ว
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- แอดมิน: จัดการข้อมูล
+type TableKey = "students" | "teachers" | "holidays";
+const COLUMNS: Record<TableKey, Array<{ key: string; label: string; width?: string }>> = {
+  students: [
+    { key: "StudentID", label: "เลขประจำตัว", width: "6rem" },
+    { key: "Grade", label: "ชั้น", width: "4.5rem" },
+    { key: "Prefix", label: "คำนำหน้า", width: "6rem" },
+    { key: "FirstName", label: "ชื่อ" },
+    { key: "LastName", label: "นามสกุล" },
+    { key: "Active", label: "ใช้งาน", width: "5rem" },
+  ],
+  teachers: [
+    { key: "TeacherID", label: "รหัส", width: "4.5rem" },
+    { key: "Name", label: "ชื่อ-สกุล" },
+    { key: "HomeroomGrades", label: "ประจำชั้น", width: "6rem" },
+    { key: "DutyDays", label: "วันเวร", width: "7rem" },
+    { key: "Role", label: "บทบาท", width: "6rem" },
+  ],
+  holidays: [
+    { key: "Date", label: "วันที่ (ปปปป-ดด-วว)", width: "9rem" },
+    { key: "Name", label: "ชื่อวันหยุด" },
+    { key: "Note", label: "หมายเหตุ" },
+  ],
+};
+type Row = Record<string, string>;
+
+const toRows = (data: Data46, table: TableKey): Row[] => {
+  if (table === "students")
+    return (data.students ?? []).map((s) => ({
+      StudentID: s.id,
+      Grade: s.grade,
+      ZoneID: String(s.zoneId),
+      Prefix: s.prefix,
+      FirstName: s.first,
+      LastName: s.last,
+      Active: s.active ? "TRUE" : "FALSE",
+    }));
+  if (table === "teachers")
+    return data.teachers.map((t) => ({
+      TeacherID: t.id,
+      Name: t.name,
+      HomeroomGrades: t.homeroom.join(","),
+      DutyDays: t.dutyDays.join(","),
+      Role: t.role,
+    }));
+  return data.holidays.map((h) => ({ Date: h.date, Name: h.name, Note: h.note ?? "" }));
+};
+
+export function AdminData46() {
+  const { data, error } = useData46();
+  const [table, setTable] = useState<TableKey>("teachers");
+  const [rows, setRows] = useState<Row[]>([]);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [pw, setPw] = useState({ who: "teacher", password: "" });
+  useEffect(() => {
+    if (data) setRows(toRows(data, table));
+  }, [data, table]);
+  if (error) return <p className={card}>โหลดข้อมูลไม่สำเร็จ: {error}</p>;
+  if (!data) return <p className={card}>กำลังโหลดข้อมูล...</p>;
+  const cols = COLUMNS[table];
+  const setCell = (i: number, key: string, v: string) => setRows((r) => r.map((row, j) => (j === i ? { ...row, [key]: v } : row)));
+  const save = async () => {
+    setBusy(true);
+    setMsg("");
+    try {
+      const clean = rows
+        .filter((r) => Object.values(r).some((v) => String(v).trim()))
+        .map((r) => (table === "students" ? { ...r, ZoneID: String(ZONE_GRADES.indexOf(r.Grade) + 1 || "") } : r));
+      await api46("saveTable46", { table, rows: clean });
+      setMsg("บันทึกแล้ว");
+      invalidate46();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
+    }
+    setBusy(false);
+  };
+  const savePw = async () => {
+    setBusy(true);
+    try {
+      await api46("setPassword46", pw);
+      setMsg(pw.who === "teacher" ? "ตั้งรหัสครูแล้ว" : "ตั้งรหัส ผอ. แล้ว");
+      setPw({ ...pw, password: "" });
+      invalidate46();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "ตั้งรหัสไม่สำเร็จ");
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="mx-auto max-w-5xl space-y-4">
+      <div className={card}>
+        <h2 className="mb-3 flex items-center gap-2 text-xl font-bold">
+          <Database className="text-emerald-600" /> จัดการข้อมูล
+        </h2>
+        <div className="mb-3 flex flex-wrap gap-2">
+          {(["teachers", "students", "holidays"] as TableKey[]).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTable(t)}
+              className={`rounded-xl px-4 py-2 font-bold ${table === t ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"}`}
+            >
+              {t === "teachers" ? "ครูและวันเวร" : t === "students" ? "รายชื่อนักเรียน" : "วันหยุด"}
+            </button>
+          ))}
+        </div>
+        <p className="mb-2 text-xs text-slate-500">
+          {table === "teachers" && "วันเวรพิมพ์ชื่อวัน เช่น จันทร์ หรือ จันทร์,พุธ · บทบาท teacher = ครู, director = ผอ."}
+          {table === "students" && "นักเรียนที่ย้ายออก ให้ใส่ใช้งาน = FALSE แทนการลบ ข้อมูลเก่าจะไม่หาย · เขตคำนวณจากชั้นให้เอง"}
+          {table === "holidays" && "วันหยุดจะไม่ถูกนับว่า \"ไม่ได้ตรวจ\" ในปฏิทินและผลการประเมิน"}
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] border-collapse text-sm">
+            <thead>
+              <tr className="bg-slate-50 text-left">
+                {cols.map((c) => (
+                  <th key={c.key} className="border-b p-2" style={{ width: c.width }}>
+                    {c.label}
+                  </th>
+                ))}
+                <th className="w-10 border-b" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i} className="border-b">
+                  {cols.map((c) => (
+                    <td key={c.key} className="p-1">
+                      <input
+                        value={r[c.key] ?? ""}
+                        onChange={(e) => setCell(i, c.key, e.target.value)}
+                        className="w-full rounded-md border border-slate-200 p-1.5 text-base"
+                        aria-label={c.label}
+                      />
+                    </td>
+                  ))}
+                  <td className="p-1 text-center">
+                    <button type="button" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} className="p-2 text-red-500" aria-label="ลบแถว">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => setRows((r) => [...r, {}])} className={`${btn} bg-slate-100 text-slate-700`}>
+            <Plus className="h-4 w-4" /> เพิ่มแถว
+          </button>
+          <button type="button" disabled={busy} onClick={save} className={`${btn} bg-emerald-600 text-white`}>
+            <Save className="h-4 w-4" /> บันทึก
+          </button>
+          {msg && <span className="self-center text-sm font-bold text-emerald-700">{msg}</span>}
+        </div>
+      </div>
+      <div className={card}>
+        <h3 className="mb-2 font-bold">รหัสผ่านสำหรับครูและ ผอ.</h3>
+        <p className="mb-3 text-sm text-slate-500">
+          ครูทุกคนใช้รหัสเดียวกัน แล้วเลือกชื่อตัวเองตอนเข้าระบบ · สถานะตอนนี้: ครู {data.passwordSet?.teacher ? "ตั้งแล้ว" : "ยังไม่ตั้ง"} · ผอ.{" "}
+          {data.passwordSet?.director ? "ตั้งแล้ว" : "ยังไม่ตั้ง"}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <select id="pw46-who" value={pw.who} onChange={(e) => setPw({ ...pw, who: e.target.value })} className="rounded-xl border p-3 text-base">
+            <option value="teacher">รหัสครู</option>
+            <option value="director">รหัส ผอ.</option>
+          </select>
+          <input
+            id="pw46-password"
+            type="password"
+            autoComplete="new-password"
+            value={pw.password}
+            onChange={(e) => setPw({ ...pw, password: e.target.value })}
+            placeholder="รหัสใหม่ อย่างน้อย 6 ตัว"
+            className="min-w-[12rem] flex-1 rounded-xl border p-3 text-base"
+          />
+          <button type="button" disabled={busy || pw.password.length < 6} onClick={savePw} className={`${btn} bg-slate-800 text-white`}>
+            ตั้งรหัส
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

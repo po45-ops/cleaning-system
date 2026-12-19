@@ -790,7 +790,7 @@ export default function CouncilScheduleWidget(): React.ReactElement | null {
     });
   };
 
-  if (!authUser) return null;
+  if (!authUser || authUser.role === "teacher" || authUser.role === "director") return null;
 
   return (
     <>

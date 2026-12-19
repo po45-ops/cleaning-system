@@ -15,7 +15,7 @@ export const AUTH_EXPIRED_EVENT = "cleaning-auth-expired";
 
 type StoredSession = {
   token: string;
-  role: "admin" | "student";
+  role: "admin" | "student" | "teacher" | "director";
   id?: string;
   expiresAt: number;
 };
@@ -37,7 +37,7 @@ const readSession = (): StoredSession | null => {
       !parsed ||
       typeof parsed.token !== "string" ||
       typeof parsed.expiresAt !== "number" ||
-      (parsed.role !== "admin" && parsed.role !== "student")
+      !["admin", "student", "teacher", "director"].includes(String(parsed.role))
     ) {
       return null;
     }
@@ -91,7 +91,7 @@ export const serverLogin = async (input: {
         expiresAt: Date.now() + ((result.expiresInSeconds ?? 21600) - 60) * 1000,
       };
       localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      return { ok: true, role: session.role, id: session.id };
+      return { ok: true, role: result.role, id: session.id };
     }
 
     if (result.code === "not_configured") {

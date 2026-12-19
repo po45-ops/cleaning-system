@@ -11,6 +11,16 @@ import {
 } from "./date-utils";
 import { fetchReportConfig, saveReportConfig } from "./report-config-sync";
 import {
+  AdminData46,
+  AttendanceCheck,
+  MondayAnnounce46,
+  ProjectEvaluation46,
+  StaffApp46,
+  StaffLoginForm,
+  saveAttendance46,
+  useHolidays46,
+} from "./Duty46";
+import {
   AUTH_EXPIRED_EVENT,
   clearServerSession,
   serverLogin,
@@ -93,7 +103,7 @@ type InspectionInput = Partial<Pick<InspectionRecord, "id" | "notes" | "status" 
 };
 
 type AuthUser = {
-  role: "admin" | "student";
+  role: "admin" | "student" | "teacher" | "director";
   id?: string;
 };
 
@@ -109,9 +119,11 @@ type AppTab =
   | "teacher"
   | "calendar"
   | "report"
-  | "users";
+  | "users"
+  | "data46"
+  | "eval46";
 
-type LoginMode = "student" | "admin";
+type LoginMode = "student" | "admin" | "staff";
 
 type LoginScreenProps = {
   onLogin: React.Dispatch<React.SetStateAction<AuthUser | null>>;
@@ -542,11 +554,14 @@ const readStoredAuthUser = (): AuthUser | null => {
     const saved = JSON.parse(
       localStorage.getItem("cleaning_auth_user") || "null"
     ) as Partial<AuthUser> | null;
-    if (!saved || (saved.role !== "admin" && saved.role !== "student")) {
+    if (
+      !saved ||
+      !["admin", "student", "teacher", "director"].includes(String(saved.role))
+    ) {
       return null;
     }
     return {
-      role: saved.role,
+      role: saved.role as AuthUser["role"],
       id: typeof saved.id === "string" ? saved.id : undefined,
     };
   } catch {
@@ -1079,6 +1094,16 @@ export default function App() {
     );
   }
 
+  if (user && (user.role === "teacher" || user.role === "director")) {
+    return (
+      <StaffApp46
+        user={{ role: user.role, id: user.id }}
+        inspections={inspections}
+        onLogout={confirmLogout}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-800 pb-20 md:pb-24 print:bg-white print:pb-0">
       <header className="bg-emerald-600 text-white p-3 md:p-4 shadow-md print:hidden sticky top-0 z-40">
@@ -1196,6 +1221,26 @@ export default function App() {
                   >
                     <Key className="w-4 h-4" /> รหัสผ่าน
                   </button>
+                  <button
+                    onClick={() => setActiveTab("data46")}
+                    className={`px-2 lg:px-3 py-2 flex items-center gap-1.5 lg:gap-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
+                      activeTab === "data46"
+                        ? "bg-white text-emerald-700 shadow-sm"
+                        : "text-emerald-50 hover:bg-emerald-600/60"
+                    }`}
+                  >
+                    <Users className="w-4 h-4" /> ข้อมูล
+                  </button>
+                  <button
+                    onClick={() => setActiveTab("eval46")}
+                    className={`px-2 lg:px-3 py-2 flex items-center gap-1.5 lg:gap-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
+                      activeTab === "eval46"
+                        ? "bg-white text-emerald-700 shadow-sm"
+                        : "text-emerald-50 hover:bg-emerald-600/60"
+                    }`}
+                  >
+                    <CheckCircle className="w-4 h-4" /> ประเมินผล
+                  </button>
                 </>
               )}
             </div>
@@ -1233,6 +1278,9 @@ export default function App() {
           </div>
         ) : (
           <>
+            {activeTab === "student" && (
+              <MondayAnnounce46 inspections={inspections} />
+            )}
             {activeTab === "student" && (
               <StudentForm
                 inspections={inspections}
@@ -1272,6 +1320,10 @@ export default function App() {
                 updateInspection={updateInspectionRecord}
                 createInspection={createInspectionRecord}
               />
+            )}
+            {user.role === "admin" && activeTab === "data46" && <AdminData46 />}
+            {user.role === "admin" && activeTab === "eval46" && (
+              <ProjectEvaluation46 inspections={inspections} />
             )}
             {user.role === "admin" && activeTab === "users" && (
               <UserManagement
@@ -1362,6 +1414,28 @@ export default function App() {
             >
               <Key className="w-6 h-6 mb-1" />
               <span className="text-[10px]">รหัสผ่าน</span>
+            </button>
+            <button
+              onClick={() => setActiveTab("data46")}
+              className={`flex min-w-0 flex-1 flex-col items-center rounded-lg px-0.5 py-2 ${
+                activeTab === "data46"
+                  ? "text-emerald-600 font-bold"
+                  : "text-slate-400"
+              }`}
+            >
+              <Users className="w-6 h-6 mb-1" />
+              <span className="text-[10px]">ข้อมูล</span>
+            </button>
+            <button
+              onClick={() => setActiveTab("eval46")}
+              className={`flex min-w-0 flex-1 flex-col items-center rounded-lg px-0.5 py-2 ${
+                activeTab === "eval46"
+                  ? "text-emerald-600 font-bold"
+                  : "text-slate-400"
+              }`}
+            >
+              <CheckCircle className="w-6 h-6 mb-1" />
+              <span className="text-[10px]">ประเมิน</span>
             </button>
           </>
         )}
@@ -1558,10 +1632,27 @@ function LoginScreen({
                 : "text-slate-500 hover:bg-slate-200"
             }`}
           >
-            ครู / แอดมิน
+            แอดมิน
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setLoginMode("staff");
+              setError("");
+            }}
+            className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${
+              loginMode === "staff"
+                ? "bg-white shadow text-emerald-700"
+                : "text-slate-500 hover:bg-slate-200"
+            }`}
+          >
+            ครู / ผอ.
           </button>
         </div>
 
+        {loginMode === "staff" ? (
+          <StaffLoginForm onLogin={(u) => onLogin(u)} />
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
             <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm flex items-center gap-2 border border-red-100">
@@ -1634,6 +1725,7 @@ function LoginScreen({
             {isChecking ? "กำลังตรวจสอบ..." : "เข้าสู่ระบบ"}
           </button>
         </form>
+        )}
 
         <button
           type="button"
@@ -1658,6 +1750,10 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState("");
   const [checkedSpots, setCheckedSpots] = useState<number[]>([]);
+  const [attendance, setAttendance] = useState<{
+    total: number;
+    absentIds: string[];
+  } | null>(null);
 
   const selectedZone = ZONES.find((z) => z.id === parseInt(formData.zoneId));
   const toggleSpot = (index: number) =>
@@ -1740,6 +1836,17 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
       const result = await response.json();
 
       if (result.status === "success") {
+        if (attendance) {
+          try {
+            await saveAttendance46(
+              formData.date,
+              parseInt(formData.zoneId),
+              attendance
+            );
+          } catch {
+            alert("บันทึกผลตรวจแล้ว แต่บันทึกการเช็กชื่อไม่สำเร็จ กรุณาส่งใหม่อีกครั้ง");
+          }
+        }
         onSave(payload);
         setMessage(
           isReplacingExisting
@@ -1909,6 +2016,8 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
           </div>
         )}
 
+        <AttendanceCheck zoneId={formData.zoneId} onChange={setAttendance} />
+
         <div>
           <label className="block text-sm font-semibold mb-2">
             เกณฑ์การให้คะแนน
@@ -2023,6 +2132,7 @@ function InspectionCalendar({
 }: {
   inspections: InspectionRecord[];
 }) {
+  const holidayKeys = useHolidays46();
   const now = new Date();
   now.setHours(0, 0, 0, 0);
 
@@ -2053,7 +2163,8 @@ function InspectionCalendar({
   const getDayInfo = (date: Date): CalendarDayInfo => {
     const key = toDateKey(date);
     const dayOfWeek = date.getDay();
-    const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+    const isWeekend =
+      dayOfWeek === 0 || dayOfWeek === 6 || holidayKeys.has(key);
     const isFuture = date > now;
     const records = recordsByDate[key] || [];
     const checkedZoneIds = new Set(
