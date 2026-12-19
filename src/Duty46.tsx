@@ -890,40 +890,26 @@ export function AdminData46() {
           {table === "students" && "นักเรียนที่ย้ายออก ให้ใส่ใช้งาน = FALSE แทนการลบ ข้อมูลเก่าจะไม่หาย · เขตคำนวณจากชั้นให้เอง"}
           {table === "holidays" && "วันหยุดจะไม่ถูกนับว่า \"ไม่ได้ตรวจ\" ในปฏิทินและผลการประเมิน"}
         </p>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse text-sm">
-            <thead>
-              <tr className="bg-slate-50 text-left">
+        <div className="space-y-2">
+          {rows.map((r, i) => (
+            <div key={i} className="flex items-start gap-2 rounded-xl border border-slate-200 p-2">
+              <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:grid-cols-6">
                 {cols.map((c) => (
-                  <th key={c.key} className="border-b p-2" style={{ width: c.width }}>
-                    {c.label}
-                  </th>
+                  <label key={c.key} className={c.key === "Name" || c.key === "FirstName" || c.key === "LastName" ? "col-span-2 sm:col-span-2" : ""}>
+                    <span className="mb-0.5 block text-xs text-slate-500">{c.label}</span>
+                    <input
+                      value={r[c.key] ?? ""}
+                      onChange={(e) => setCell(i, c.key, e.target.value)}
+                      className="w-full rounded-md border border-slate-200 p-2 text-base"
+                    />
+                  </label>
                 ))}
-                <th className="w-10 border-b" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={i} className="border-b">
-                  {cols.map((c) => (
-                    <td key={c.key} className="p-1">
-                      <input
-                        value={r[c.key] ?? ""}
-                        onChange={(e) => setCell(i, c.key, e.target.value)}
-                        className="w-full rounded-md border border-slate-200 p-1.5 text-base"
-                        aria-label={c.label}
-                      />
-                    </td>
-                  ))}
-                  <td className="p-1 text-center">
-                    <button type="button" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} className="p-2 text-red-500" aria-label="ลบแถว">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+              </div>
+              <button type="button" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} className="p-3 text-red-500" aria-label="ลบแถว">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={() => setRows((r) => [...r, {}])} className={`${btn} bg-slate-100 text-slate-700`}>

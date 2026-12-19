@@ -2786,11 +2786,13 @@ function TeacherApproval({
                   <span className="font-bold text-slate-800">
                     {ZONES.find((z) => z.id === Number(item.zoneId))?.name}
                   </span>
-                  <span className="text-slate-500 ml-2">{item.date}</span>
+                  <span className="text-slate-500 ml-2 whitespace-nowrap">
+                    {formatThaiDateShort(item.date)}
+                  </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold text-slate-700 mr-2">
-                    คะแนน: {item.score}
+                  <span className="font-semibold text-slate-700 mr-1 whitespace-nowrap">
+                    {item.score}/3
                   </span>
                   {item.status === "approved" ? (
                     <span className="text-green-700 bg-green-100 px-2 py-1 rounded text-xs font-bold border border-green-200 w-16 text-center">
@@ -2856,7 +2858,7 @@ function TeacherApproval({
                   </label>
                   <input
                     type="date"
-                    value={editingItem.date}
+                    value={formatDateKey(editingItem.date)}
                     onChange={handleEditDateChange}
                     className="w-full p-2 border border-slate-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-blue-500"
                   />
