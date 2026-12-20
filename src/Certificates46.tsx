@@ -20,7 +20,7 @@ import type { InspectionLite } from "./CouncilActivity46";
 import type { MonthlySchedule } from "./CouncilScheduleWidget";
 
 type Insp = InspectionLite & { score: string | number | null };
-type Group = "month" | "term";
+type Group = "zone" | "council" | "term";
 type Cert = {
   key: string;
   kind: "weekly" | "official";
@@ -111,6 +111,12 @@ const matchStudent = (raw: string, students: Student46[], homeClass: string): { 
   };
 };
 
+// แยกยศ/คำนำหน้าออกจากชื่อ (เหมือนในรายงาน) เช่น "ว่าที่ ร.ท. เชียงรุ้ง ธิป่าหนาด" -> ยศ "ว่าที่ ร.ท." ชื่อ "เชียงรุ้ง ธิป่าหนาด"
+const splitRank = (full: string) => {
+  const m = (full || "").trim().match(/^((?:ว่าที่\s*)?(?:ร\.[ตทอ]\.|พ\.[ตทอ]\.|ด\.[ตทอ]\.|นาย|นาง(?:สาว)?|ดร\.|ผศ\.|รศ\.|ศ\.)(?:\s*หญิง)?)\s+(.+)$/);
+  return m ? { rank: m[1].replace(/\s+/g, " "), name: m[2] } : { rank: "", name: (full || "").trim() };
+};
+
 // ชื่อกลุ่มสภา เช่น สภา03 -> คณะกรรมการสภานักเรียน กลุ่มที่ 3
 const councilName = (account: string) => {
   const n = account.match(/\d+/);
@@ -182,14 +188,15 @@ function CertCard({
         ) : (
           <div className="cert46-signs">
             <div>
-              <div className="cert46-signline" />
-              <div>({teacher || "................................................"})</div>
-              <div>ครูผู้รับผิดชอบโครงการ</div>
+              <div className="cert46-signdots">ลงชื่อ ........................................</div>
+              <div>( {teacher || "........................................"} )</div>
+              <div className="cert46-signrole">ครูผู้รับผิดชอบโครงการ</div>
             </div>
             <div>
-              <div className="cert46-signline" />
-              <div>({director || "................................................"})</div>
-              <div>ผู้อำนวยการโรงเรียนไตรธารวิทยา</div>
+              {/* แบบเดียวกับรายงาน: ผู้มียศ เช่น ว่าที่ ร.ท. เขียนยศแทนคำว่า "ลงชื่อ" แล้ววงเล็บเฉพาะชื่อ */}
+              <div className="cert46-signdots">{splitRank(director).rank || "ลงชื่อ"} ........................................</div>
+              <div>( {splitRank(director).name || "........................................"} )</div>
+              <div className="cert46-signrole">ผู้อำนวยการโรงเรียนไตรธารวิทยา</div>
             </div>
           </div>
         )}
@@ -219,7 +226,7 @@ const buildMonthly = (
   const out: Cert[] = awards.top.map(({ row, rank }) => ({
     key: `m-top-${row.zone}`,
     kind: "official",
-    group: "month",
+    group: "zone",
     award: `ดูแลเขตพื้นที่รับผิดชอบดีเยี่ยม อันดับที่ ${rank}`,
     recipient: `นักเรียนชั้น${fullGrade(row.grade)}`,
     detail: `ดูแลเขตพื้นที่รับผิดชอบที่ ${row.zone} มีคะแนนการทำเวรรวมร้อยละ ${row.total}`,
@@ -230,7 +237,7 @@ const buildMonthly = (
     out.push({
       key: `m-imp-${row.zone}`,
       kind: "official",
-      group: "month",
+      group: "zone",
       award: "พัฒนาการดูแลเขตพื้นที่รับผิดชอบดีเด่น",
       recipient: `นักเรียนชั้น${fullGrade(row.grade)}`,
       detail: `ดูแลเขตพื้นที่รับผิดชอบที่ ${row.zone} คะแนนรวมเพิ่มขึ้นจากร้อยละ ${before} เป็นร้อยละ ${row.total}`,
@@ -257,7 +264,7 @@ const buildMonthly = (
         out.push({
           key: `m-cc-${g.account}-${k}`,
           kind: "official",
-          group: "month",
+          group: "council",
           award: "สภานักเรียนตรวจเวรดีเด่น",
           recipient: m.text || groupLabel,
           members: groupLabel,
@@ -350,12 +357,14 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
   // เลขที่: นับใหม่ในแต่ละชุดจากเลขที่เริ่มต้น (พิมพ์ทีละชุด)
   const numbered = useMemo(() => {
     const be = parseLocalDate(date).getFullYear() + 543;
-    const n: Record<Group, number> = { month: startNo, term: startNo };
-    return certs.map((c) => (c.include ? `${n[c.group]++}/${be}` : ""));
+    // เลขที่ต่อเนื่องกันทุกชุด (เขตพื้นที่ -> สภานักเรียน -> ปลายภาค) ไม่ซ้ำกัน
+    let n = startNo;
+    return certs.map((c) => (c.include ? `${n++}/${be}` : ""));
   }, [certs, startNo, date]);
 
   const doPrint = (group: Group) => {
-    const count = certs.filter((c) => c.group === group && c.include).length;
+    const nums = certs.map((c, i) => (c.group === group && c.include ? parseInt(numbered[i]) : 0)).filter(Boolean);
+    const next = nums.length ? Math.max(...nums) + 1 : startNo;
     setPrintKind(group);
     document.body.classList.add("cert46-printing");
     // รอรูปกรอบและฟอนต์โหลดก่อนสั่งพิมพ์
@@ -364,7 +373,7 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
       setTimeout(() => {
         document.body.classList.remove("cert46-printing");
         setPrintKind("");
-        setPrinted({ group, next: startNo + count });
+        setPrinted({ group, next });
       }, 500);
     }, 900);
   };
@@ -374,7 +383,8 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
   if (!data || !schedules || !result) return <p className="py-10 text-center text-slate-500">กำลังคิดรายชื่อผู้ได้รับเกียรติบัตร...</p>;
 
   const set = (i: number, patch: Partial<Cert>) => setCerts((l) => l.map((c, j) => (j === i ? { ...c, ...patch } : c)));
-  const monthly = certs.map((c, i) => ({ c, i })).filter((x) => x.c.group === "month");
+  const zone = certs.map((c, i) => ({ c, i })).filter((x) => x.c.group === "zone");
+  const council = certs.map((c, i) => ({ c, i })).filter((x) => x.c.group === "council");
   const term = certs.map((c, i) => ({ c, i })).filter((x) => x.c.group === "term");
   const input = "w-full min-w-0 rounded-xl border border-emerald-200 p-2 text-sm";
 
@@ -405,7 +415,7 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
     <>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={() => doPrint(group)} disabled={!rows.some((x) => x.c.include)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 font-bold text-white disabled:opacity-50 sm:flex-none">
-          <Printer className="h-5 w-5" /> พิมพ์เกียรติบัตร{group === "month" ? "ประจำเดือน" : "ปลายภาค"}
+          <Printer className="h-5 w-5" /> {group === "zone" ? "พิมพ์เกียรติบัตรเขตพื้นที่" : group === "council" ? "พิมพ์เกียรติบัตรสภานักเรียน" : "พิมพ์เกียรติบัตรปลายภาค"}
         </button>
         <button type="button" onClick={rebuild} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-100 px-4 py-3 font-bold text-slate-600">
           <RefreshCw className="h-4 w-4" /> คิดรายชื่อใหม่
@@ -456,8 +466,8 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
       <div className={card}>
         <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-lg font-bold">1. เกียรติบัตรประจำเดือน</h3>
-            <p className="text-xs text-slate-500">มอบสัปดาห์แรกของเดือน · ดูแลเขตพื้นที่รับผิดชอบดีเยี่ยม 1-3 · พัฒนาการดูแลเขตพื้นที่ดีเด่น 1 ห้อง · สภานักเรียนตรวจเวรดีเด่นไม่เกิน 3 กลุ่ม (ตรวจเอง 80% ขึ้นไป ออกใบให้สมาชิกรายคน)</p>
+            <h3 className="text-lg font-bold">1. เกียรติบัตรเขตพื้นที่รับผิดชอบ (ประจำเดือน)</h3>
+            <p className="text-xs text-slate-500">มอบสัปดาห์แรกของเดือน · ดูแลเขตพื้นที่รับผิดชอบดีเยี่ยม อันดับ 1-3 · พัฒนาการดูแลเขตพื้นที่ดีเด่น 1 ห้อง · ห้องละ 1 ใบ</p>
           </div>
           <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="เลือกเดือน" className="rounded-xl border border-emerald-200 bg-white p-2 text-sm font-semibold">
             {recentMonths().map((m) => (
@@ -468,8 +478,17 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
           </select>
         </div>
         {result.ongoing && <p className="mb-2 rounded-xl bg-amber-50 p-2 text-xs font-semibold text-amber-800">เดือนนี้ยังไม่จบ รายชื่ออาจเปลี่ยน ควรพิมพ์หลังสิ้นเดือน</p>}
-        {renderList(monthly, `ยังไม่มีห้องที่ผ่านเกณฑ์ในเดือนนี้ (ต้องมีผลตรวจที่อนุมัติแล้วอย่างน้อย ${result.minDays} วัน)`)}
-        {printBtn("month", monthly)}
+        {renderList(zone, `ยังไม่มีห้องที่ผ่านเกณฑ์ในเดือนนี้ (ต้องมีผลตรวจที่อนุมัติแล้วอย่างน้อย ${result.minDays} วัน)`)}
+        {printBtn("zone", zone)}
+      </div>
+
+      <div className={card}>
+        <div className="mb-3">
+          <h3 className="text-lg font-bold">2. เกียรติบัตรสภานักเรียนตรวจเวรดีเด่น (ประจำเดือน{thaiMonth(month)})</h3>
+          <p className="text-xs text-slate-500">ไม่เกิน 3 กลุ่ม · ตรวจเขตของกลุ่มตัวเองร้อยละ 80 ขึ้นไป · ออกใบให้สมาชิกรายคน · เปลี่ยนเดือนได้ที่หัวข้อ 1</p>
+        </div>
+        {renderList(council, "ยังไม่มีกลุ่มที่ผ่านเกณฑ์ในเดือนนี้ (ดูสถานะแต่ละกลุ่มด้านล่าง)")}
+        {printBtn("council", council)}
         {councilStatus && (() => {
           const list = [...councilStatus.list].sort((x, y) => (y.percent ?? -1) - (x.percent ?? -1) || x.account.localeCompare(y.account, "th"));
           const ok = list.filter((g) => g.percent !== null && g.percent >= 80 && g.known >= 3);
@@ -480,7 +499,7 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
           const sample: Cert = {
             key: "sample",
             kind: "official",
-            group: "month",
+            group: "council",
             award: "สภานักเรียนตรวจเวรดีเด่น",
             recipient: sampleName || "ชื่อ-นามสกุลนักเรียน",
             members: sampleGroup ? councilName(sampleGroup.account) : "คณะกรรมการสภานักเรียน กลุ่มที่ 1",
@@ -530,8 +549,8 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
 
       <div className={card}>
         <div className="mb-3">
-          <h3 className="text-lg font-bold">2. เกียรติบัตรปลายภาคเรียน</h3>
-          <p className="text-xs text-slate-500">มาปฏิบัติหน้าที่เวรอย่างสม่ำเสมอ (มาทำเวรร้อยละ 90 ขึ้นไป ตลอดภาคเรียน)</p>
+          <h3 className="text-lg font-bold">3. เกียรติบัตรปลายภาคเรียน <span className="text-sm font-normal text-slate-500">(ไม่บังคับ)</span></h3>
+          <p className="text-xs text-slate-500">มาปฏิบัติหน้าที่เวรอย่างสม่ำเสมอ (มาทำเวรร้อยละ 90 ขึ้นไป ตลอดภาคเรียน) · ถ้ามอบรายเดือนแล้ว จะไม่พิมพ์ชุดนี้ก็ได้</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <label className="min-w-0">
               <span className="mb-1 block text-xs font-bold text-slate-600">นับตั้งแต่</span>
