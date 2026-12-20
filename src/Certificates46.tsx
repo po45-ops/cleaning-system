@@ -1,9 +1,9 @@
 /**
  * เกียรติบัตร โครงงานคุณธรรม 4+6 (ไม่มีธงเขียว) A4 แนวนอน มีเลขที่ ครูผู้รับผิดชอบ + ผอ. ลงนาม
  * - ทุกเดือน (มอบสัปดาห์แรกของเดือนถัดไป) จากคะแนนเวรรวม: สภานักเรียน 50% + ครู 30% + มาทำเวรครบ 20%
- *   1) ห้องเรียนสะอาดดีเยี่ยมประจำเดือน อันดับ 1-3  2) ห้องเรียนพัฒนาดีเด่น (เทียบเดือนก่อน ไม่ซ้ำห้องที่ติดอันดับ)
+ *   1) ดูแลเขตพื้นที่รับผิดชอบดีเยี่ยม อันดับ 1-3  2) พัฒนาการดูแลเขตพื้นที่รับผิดชอบดีเด่น (เทียบเดือนก่อน ไม่ซ้ำห้องที่ติดอันดับ)
  *   3) สภานักเรียนตรวจเวรดีเด่นประจำเดือน (ตรวจเอง 80% ขึ้นไป)
- * - ปลายภาคเรียน: ห้องเรียนมาทำเวรสม่ำเสมอ (90% ขึ้นไป)
+ * - ปลายภาคเรียน: มาปฏิบัติหน้าที่เวรอย่างสม่ำเสมอ (90% ขึ้นไป)
  * ระบบคิดผู้ได้รับจากข้อมูลจริง แอดมินตรวจ/แก้ข้อความ/ติ๊กออกได้ก่อนพิมพ์
  */
 import React, { useEffect, useId, useMemo, useState } from "react";
@@ -220,9 +220,9 @@ const buildMonthly = (
     key: `m-top-${row.zone}`,
     kind: "official",
     group: "month",
-    award: `ห้องเรียนสะอาดดีเยี่ยมประจำเดือน อันดับที่ ${rank}`,
+    award: `ดูแลเขตพื้นที่รับผิดชอบดีเยี่ยม อันดับที่ ${rank}`,
     recipient: `นักเรียนชั้น${fullGrade(row.grade)}`,
-    detail: `มีคะแนนการทำเวรรวมร้อยละ ${row.total}`,
+    detail: `ดูแลเขตพื้นที่รับผิดชอบที่ ${row.zone} มีคะแนนการทำเวรรวมร้อยละ ${row.total}`,
     period,
     include: true,
   }));
@@ -231,9 +231,9 @@ const buildMonthly = (
       key: `m-imp-${row.zone}`,
       kind: "official",
       group: "month",
-      award: "ห้องเรียนพัฒนาดีเด่นประจำเดือน",
+      award: "พัฒนาการดูแลเขตพื้นที่รับผิดชอบดีเด่น",
       recipient: `นักเรียนชั้น${fullGrade(row.grade)}`,
-      detail: `มีคะแนนการทำเวรรวมเพิ่มขึ้นจากร้อยละ ${before} เป็นร้อยละ ${row.total}`,
+      detail: `ดูแลเขตพื้นที่รับผิดชอบที่ ${row.zone} คะแนนรวมเพิ่มขึ้นจากร้อยละ ${before} เป็นร้อยละ ${row.total}`,
       period,
       include: true,
     })
@@ -282,7 +282,7 @@ const buildTerm = (data: Data46, from: string, to: string): Cert[] => {
         key: `t-att-${i + 1}`,
         kind: "official",
         group: "term",
-        award: "ห้องเรียนมาทำเวรสม่ำเสมอ",
+        award: "มาปฏิบัติหน้าที่เวรอย่างสม่ำเสมอ",
         recipient: `นักเรียนชั้น${fullGrade(g)}`,
         detail: `มาทำเวรอย่างสม่ำเสมอ คิดเป็นร้อยละ ${p}`,
         period: termLabel(from),
@@ -322,6 +322,13 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
   }, [month]);
 
   const director = useMemo(() => data?.teachers.find((t) => t.role === "director")?.name || "", [data]);
+  // สถานะสภานักเรียนของเดือนที่เลือก (แสดงเสมอ แม้ยังไม่มีกลุ่มผ่านเกณฑ์)
+  const councilStatus = useMemo(() => {
+    if (!data || !schedules) return null;
+    const [mf, mt] = monthRange(month);
+    return computeCouncilActivity(data, schedules, inspections.filter((i) => i.status === "approved"), mf, mt);
+  }, [data, schedules, inspections, month]);
+  const [showSample, setShowSample] = useState(false);
   useEffect(() => {
     if (!teacher && data) setTeacher(data.teachers.find((t) => t.id === "T06")?.name || "");
   }, [data, teacher]);
@@ -450,7 +457,7 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
         <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <h3 className="text-lg font-bold">1. เกียรติบัตรประจำเดือน</h3>
-            <p className="text-xs text-slate-500">มอบสัปดาห์แรกของเดือน · ห้องสะอาดดีเยี่ยม 1-3 · ห้องพัฒนาดีเด่น 1 ห้อง · สภานักเรียนตรวจเวรดีเด่นไม่เกิน 3 กลุ่ม (ตรวจเอง 80% ขึ้นไป ออกใบให้สมาชิกรายคน)</p>
+            <p className="text-xs text-slate-500">มอบสัปดาห์แรกของเดือน · ดูแลเขตพื้นที่รับผิดชอบดีเยี่ยม 1-3 · พัฒนาการดูแลเขตพื้นที่ดีเด่น 1 ห้อง · สภานักเรียนตรวจเวรดีเด่นไม่เกิน 3 กลุ่ม (ตรวจเอง 80% ขึ้นไป ออกใบให้สมาชิกรายคน)</p>
           </div>
           <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="เลือกเดือน" className="rounded-xl border border-emerald-200 bg-white p-2 text-sm font-semibold">
             {recentMonths().map((m) => (
@@ -463,12 +470,68 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
         {result.ongoing && <p className="mb-2 rounded-xl bg-amber-50 p-2 text-xs font-semibold text-amber-800">เดือนนี้ยังไม่จบ รายชื่ออาจเปลี่ยน ควรพิมพ์หลังสิ้นเดือน</p>}
         {renderList(monthly, `ยังไม่มีห้องที่ผ่านเกณฑ์ในเดือนนี้ (ต้องมีผลตรวจที่อนุมัติแล้วอย่างน้อย ${result.minDays} วัน)`)}
         {printBtn("month", monthly)}
+        {councilStatus && (() => {
+          const list = [...councilStatus.list].sort((x, y) => (y.percent ?? -1) - (x.percent ?? -1) || x.account.localeCompare(y.account, "th"));
+          const ok = list.filter((g) => g.percent !== null && g.percent >= 80 && g.known >= 3);
+          const top = [...new Set(ok.map((g) => g.percent))].slice(0, 3);
+          const winners = new Set(ok.filter((g) => top.includes(g.percent)).map((g) => g.account));
+          const sampleGroup = list[0];
+          const sampleName = sampleGroup ? matchStudent(sampleGroup.members[0] || "", data.students ?? [], sampleGroup.homeClass).text : "";
+          const sample: Cert = {
+            key: "sample",
+            kind: "official",
+            group: "month",
+            award: "สภานักเรียนตรวจเวรดีเด่น",
+            recipient: sampleName || "ชื่อ-นามสกุลนักเรียน",
+            members: sampleGroup ? councilName(sampleGroup.account) : "คณะกรรมการสภานักเรียน กลุ่มที่ 1",
+            detail: "ปฏิบัติหน้าที่ตรวจเวรด้วยตนเอง คิดเป็นร้อยละ 100",
+            period: `ประจำเดือน${thaiMonth(month)}`,
+            include: true,
+          };
+          return (
+            <div className="mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3">
+              <h4 className="font-bold text-indigo-900">สภานักเรียนตรวจเวรดีเด่น · สถานะเดือน{thaiMonth(month)}</h4>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                นับเฉพาะวันที่ตรวจเขตของกลุ่มตัวเอง และผลที่ครูอนุมัติแล้ว · ได้รางวัลเมื่อตรวจเองร้อยละ 80 ขึ้นไป (อย่างน้อย 3 วัน) และอยู่ใน 3 อันดับแรก ·
+                ระบบเริ่มเก็บชื่อผู้ส่งผลตั้งแต่ {thaiLongDate(councilStatus.logStart)} · เดือนนี้นับได้ {councilStatus.days} วันเรียน
+              </p>
+              {councilStatus.days === 0 && (
+                <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs font-semibold text-amber-800">
+                  ยังไม่มีวันเรียนให้นับในเดือนนี้ เพราะระบบเพิ่งเริ่มเก็บชื่อผู้ส่งผลตรวจ จะเริ่มนับตั้งแต่วันเรียนถัดไป
+                </p>
+              )}
+              <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                {list.map((g) => (
+                  <div key={g.account} className={`flex items-center justify-between gap-2 rounded-xl border bg-white px-2.5 py-1.5 text-sm ${winners.has(g.account) ? "border-emerald-300" : "border-slate-200"}`}>
+                    <span className="min-w-0 truncate">
+                      <b>{g.account}</b> <span className="text-xs text-slate-500">ตรวจเอง {g.self}/{g.known} วัน</span>
+                    </span>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${winners.has(g.account) ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-500"}`}>
+                      {g.percent === null ? "ยังไม่มีข้อมูล" : winners.has(g.account) ? `${g.percent}% ได้รางวัล` : `${g.percent}%`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <button type="button" onClick={() => setShowSample((v) => !v)} className="mt-2 text-sm font-bold text-indigo-700 underline">
+                {showSample ? "ซ่อนตัวอย่าง" : "ดูตัวอย่างเกียรติบัตรสภานักเรียน (รายคน)"}
+              </button>
+              {showSample && (
+                <div className="mt-2 max-w-md">
+                  <div className="cert46-preview">
+                    <CertCard c={sample} no={"ตัวอย่าง"} date={date} logo={schoolLogo} teacher={teacher} director={director} />
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">ตัวอย่างเท่านั้น ใบจริงจะขึ้นในรายการด้านบนเมื่อมีกลุ่มผ่านเกณฑ์</p>
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       <div className={card}>
         <div className="mb-3">
           <h3 className="text-lg font-bold">2. เกียรติบัตรปลายภาคเรียน</h3>
-          <p className="text-xs text-slate-500">ห้องเรียนมาทำเวรสม่ำเสมอ (มาทำเวรร้อยละ 90 ขึ้นไป ตลอดภาคเรียน)</p>
+          <p className="text-xs text-slate-500">มาปฏิบัติหน้าที่เวรอย่างสม่ำเสมอ (มาทำเวรร้อยละ 90 ขึ้นไป ตลอดภาคเรียน)</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <label className="min-w-0">
               <span className="mb-1 block text-xs font-bold text-slate-600">นับตั้งแต่</span>

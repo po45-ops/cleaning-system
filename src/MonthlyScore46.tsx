@@ -158,12 +158,12 @@ export default function MonthlyScore46({ inspections, adminScoring = false }: { 
           <ul className="space-y-1 text-sm">
             {result.awards.top.map((t) => (
               <li key={t.row.zone} className="flex items-start gap-1.5">
-                <Award className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" /> ห้องเรียนสะอาดดีเยี่ยม อันดับที่ {t.rank}: <b>{t.row.grade}</b> (รวม {t.row.total})
+                <Award className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" /> ดูแลเขตพื้นที่รับผิดชอบดีเยี่ยม อันดับที่ {t.rank}: <b>{t.row.grade}</b> (รวม {t.row.total})
               </li>
             ))}
             {result.awards.improved.map((i) => (
               <li key={`i${i.row.zone}`} className="flex items-start gap-1.5">
-                <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" /> ห้องเรียนพัฒนาดีเด่น: <b>{i.row.grade}</b> (จาก {i.before} เป็น {i.row.total})
+                <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" /> พัฒนาการดูแลเขตพื้นที่ดีเด่น: <b>{i.row.grade}</b> (จาก {i.before} เป็น {i.row.total})
               </li>
             ))}
           </ul>
