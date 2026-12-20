@@ -229,7 +229,7 @@ const buildMonthly = (
     group: "zone",
     award: `ดูแลเขตพื้นที่รับผิดชอบดีเยี่ยม อันดับที่ ${rank}`,
     recipient: `นักเรียนชั้น${fullGrade(row.grade)}`,
-    detail: `จากการดูแลความสะอาดเขตพื้นที่รับผิดชอบที่ ${row.zone} ได้คะแนนรวมร้อยละ ${row.total}`,
+    detail: `จากการดูแลความสะอาดเขตพื้นที่รับผิดชอบ ได้คะแนนรวมร้อยละ ${row.total}`,
     period,
     include: true,
   }));
@@ -240,7 +240,7 @@ const buildMonthly = (
       group: "zone",
       award: "พัฒนาการดูแลเขตพื้นที่รับผิดชอบดีเด่น",
       recipient: `นักเรียนชั้น${fullGrade(row.grade)}`,
-      detail: `เขตพื้นที่รับผิดชอบที่ ${row.zone} มีคะแนนรวมเพิ่มขึ้นจากเดือนก่อน ร้อยละ ${before} เป็นร้อยละ ${row.total}`,
+      detail: `ดูแลเขตพื้นที่รับผิดชอบได้ดีขึ้น คะแนนรวมเพิ่มจากเดือนก่อน ร้อยละ ${before} เป็นร้อยละ ${row.total}`,
       period,
       include: true,
     })
