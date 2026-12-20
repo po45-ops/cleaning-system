@@ -8,7 +8,7 @@
  */
 import React, { useEffect, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Award, Printer, RefreshCw } from "lucide-react";
+import { Award, Eye, Printer, RefreshCw, X } from "lucide-react";
 import { parseLocalDate } from "./date-utils";
 import { pct, todayKey, ZONE_GRADES } from "./Duty46";
 import { defaultAwardMonth, recentMonths, useMonthlyResult } from "./MonthlyScore46";
@@ -167,7 +167,7 @@ function CertCard({
       <div className="cert46-body">
         {logo && <img src={logo} alt="" className="cert46-logo" />}
         <div className="cert46-school">โรงเรียนไตรธารวิทยา</div>
-        <div className="cert46-line">{weekly ? "ขอชื่นชม" : "มอบเกียรติบัตรฉบับนี้ไว้เพื่อแสดงว่า"}</div>
+        <div className="cert46-line">{weekly ? "ขอชื่นชม" : "ขอมอบเกียรติบัตรฉบับนี้ให้ไว้เพื่อแสดงว่า"}</div>
         <div className="cert46-name">{c.recipient}</div>
         {c.members && <div className="cert46-members">{c.members}</div>}
         <div className="cert46-award">
@@ -175,8 +175,8 @@ function CertCard({
         </div>
         <div className="cert46-detail">{c.detail}</div>
         <div className="cert46-detail">{c.period}</div>
-        <div className="cert46-detail">{PROJECT}</div>
-        {!weekly && <div className="cert46-line">ขอให้มีความสุข ความเจริญ และเป็นแบบอย่างที่ดีต่อไป</div>}
+        <div className="cert46-detail">ภายใต้{PROJECT}</div>
+        {!weekly && <div className="cert46-line">ขอให้มีความสุข ความเจริญ และเป็นแบบอย่างที่ดีสืบไป</div>}
         {!weekly && <div className="cert46-date">ให้ไว้ ณ วันที่ {thaiLongDate(date)}</div>}
         {weekly ? (
           <div className="cert46-signs cert46-signs-one">
@@ -229,7 +229,7 @@ const buildMonthly = (
     group: "zone",
     award: `ดูแลเขตพื้นที่รับผิดชอบดีเยี่ยม อันดับที่ ${rank}`,
     recipient: `นักเรียนชั้น${fullGrade(row.grade)}`,
-    detail: `ดูแลเขตพื้นที่รับผิดชอบที่ ${row.zone} มีคะแนนการทำเวรรวมร้อยละ ${row.total}`,
+    detail: `จากการดูแลความสะอาดเขตพื้นที่รับผิดชอบที่ ${row.zone} ได้คะแนนรวมร้อยละ ${row.total}`,
     period,
     include: true,
   }));
@@ -240,7 +240,7 @@ const buildMonthly = (
       group: "zone",
       award: "พัฒนาการดูแลเขตพื้นที่รับผิดชอบดีเด่น",
       recipient: `นักเรียนชั้น${fullGrade(row.grade)}`,
-      detail: `ดูแลเขตพื้นที่รับผิดชอบที่ ${row.zone} คะแนนรวมเพิ่มขึ้นจากร้อยละ ${before} เป็นร้อยละ ${row.total}`,
+      detail: `เขตพื้นที่รับผิดชอบที่ ${row.zone} มีคะแนนรวมเพิ่มขึ้นจากเดือนก่อน ร้อยละ ${before} เป็นร้อยละ ${row.total}`,
       period,
       include: true,
     })
@@ -268,7 +268,7 @@ const buildMonthly = (
           award: "สภานักเรียนตรวจเวรดีเด่น",
           recipient: m.text || groupLabel,
           members: groupLabel,
-          detail: `ปฏิบัติหน้าที่ตรวจเวรด้วยตนเอง คิดเป็นร้อยละ ${g.percent}`,
+          detail: `ตั้งใจปฏิบัติหน้าที่ตรวจเวรด้วยตนเองอย่างสม่ำเสมอ ร้อยละ ${g.percent}`,
           period,
           include: true,
           warn: names.length ? m.warn : "ยังไม่มีรายชื่อสมาชิกกลุ่มนี้ ใส่ชื่อนักเรียนก่อนพิมพ์",
@@ -291,7 +291,7 @@ const buildTerm = (data: Data46, from: string, to: string): Cert[] => {
         group: "term",
         award: "มาปฏิบัติหน้าที่เวรอย่างสม่ำเสมอ",
         recipient: `นักเรียนชั้น${fullGrade(g)}`,
-        detail: `มาทำเวรอย่างสม่ำเสมอ คิดเป็นร้อยละ ${p}`,
+        detail: `มาปฏิบัติหน้าที่เวรร้อยละ ${p} ตลอดภาคเรียน`,
         period: termLabel(from),
         include: true,
       });
@@ -335,7 +335,13 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
     const [mf, mt] = monthRange(month);
     return computeCouncilActivity(data, schedules, inspections.filter((i) => i.status === "approved"), mf, mt);
   }, [data, schedules, inspections, month]);
-  const [showSample, setShowSample] = useState(false);
+  const [preview, setPreview] = useState<{ c: Cert; no: string } | null>(null);
+  useEffect(() => {
+    if (!preview) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPreview(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [preview]);
   useEffect(() => {
     if (!teacher && data) setTeacher(data.teachers.find((t) => t.id === "T06")?.name || "");
   }, [data, teacher]);
@@ -400,6 +406,9 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{c.award}</span>
                 {numbered[i] && <span className="text-xs text-slate-500">ที่ {numbered[i]}</span>}
+                <button type="button" onClick={() => setPreview({ c, no: numbered[i] || "" })} className="ml-auto inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-100">
+                  <Eye className="h-3.5 w-3.5" /> ดูตัวอย่าง
+                </button>
               </div>
               <input className={input} value={c.recipient} onChange={(e) => set(i, { recipient: e.target.value, warn: undefined })} aria-label="ชื่อผู้ได้รับ" />
               {c.members !== undefined && <input className={input} value={c.members} onChange={(e) => set(i, { members: e.target.value })} aria-label="บรรทัดใต้ชื่อ" />}
@@ -503,7 +512,7 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
             award: "สภานักเรียนตรวจเวรดีเด่น",
             recipient: sampleName || "ชื่อ-นามสกุลนักเรียน",
             members: sampleGroup ? councilName(sampleGroup.account) : "คณะกรรมการสภานักเรียน กลุ่มที่ 1",
-            detail: "ปฏิบัติหน้าที่ตรวจเวรด้วยตนเอง คิดเป็นร้อยละ 100",
+            detail: "ตั้งใจปฏิบัติหน้าที่ตรวจเวรด้วยตนเองอย่างสม่ำเสมอ ร้อยละ 100",
             period: `ประจำเดือน${thaiMonth(month)}`,
             include: true,
           };
@@ -531,17 +540,9 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
                   </div>
                 ))}
               </div>
-              <button type="button" onClick={() => setShowSample((v) => !v)} className="mt-2 text-sm font-bold text-indigo-700 underline">
-                {showSample ? "ซ่อนตัวอย่าง" : "ดูตัวอย่างเกียรติบัตรสภานักเรียน (รายคน)"}
+              <button type="button" onClick={() => setPreview({ c: sample, no: "ตัวอย่าง" })} className="mt-2 inline-flex items-center gap-1 rounded-full bg-indigo-50 px-3 py-1.5 text-sm font-bold text-indigo-700 hover:bg-indigo-100">
+                <Eye className="h-4 w-4" /> ดูตัวอย่างเกียรติบัตรสภานักเรียน (รายคน)
               </button>
-              {showSample && (
-                <div className="mt-2 max-w-md">
-                  <div className="cert46-preview">
-                    <CertCard c={sample} no={"ตัวอย่าง"} date={date} logo={schoolLogo} teacher={teacher} director={director} />
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500">ตัวอย่างเท่านั้น ใบจริงจะขึ้นในรายการด้านบนเมื่อมีกลุ่มผ่านเกณฑ์</p>
-                </div>
-              )}
             </div>
           );
         })()}
@@ -566,21 +567,24 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
         {printBtn("term", term)}
       </div>
 
-      <div className={card}>
-        <h3 className="mb-2 font-bold">ตัวอย่าง</h3>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {certs
-            .map((c, i) => ({ c, i }))
-            .filter((x) => x.c.include)
-            .slice(0, 4)
-            .map(({ c, i }) => (
-              <div key={c.key} className="cert46-preview">
-                <CertCard c={c} no={numbered[i]} date={date} logo={schoolLogo} teacher={teacher} director={director} />
+      {preview &&
+        createPortal(
+          <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm" onClick={() => setPreview(null)} role="dialog" aria-modal="true" aria-label="ตัวอย่างเกียรติบัตร">
+            <div className="w-full max-w-3xl" onClick={(e) => e.stopPropagation()}>
+              <div className="mb-2 flex items-center justify-between gap-2 text-white">
+                <span className="min-w-0 truncate text-sm font-bold">ตัวอย่าง: {preview.c.recipient}</span>
+                <button type="button" onClick={() => setPreview(null)} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1.5 text-sm font-bold text-slate-700">
+                  <X className="h-4 w-4" /> ปิด
+                </button>
               </div>
-            ))}
-        </div>
-        {certs.every((c) => !c.include) && <p className="text-sm text-slate-500">ยังไม่มีใบที่เลือกไว้</p>}
-      </div>
+              <div className="cert46-preview shadow-2xl">
+                <CertCard c={preview.c} no={preview.no} date={date} logo={schoolLogo} teacher={teacher} director={director} />
+              </div>
+              <p className="mt-2 text-center text-xs text-white/80">แตะนอกกรอบหรือกด "ปิด" เพื่อกลับ</p>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {printKind &&
         createPortal(
