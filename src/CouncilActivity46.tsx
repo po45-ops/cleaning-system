@@ -95,7 +95,10 @@ export default function CouncilActivity46({ inspections }: { inspections: Inspec
       byDayZone.set(k, arr);
     });
     const end = to < today ? to : today;
-    const days = schoolDays(from, end, holidays);
+    // นับเฉพาะตั้งแต่วันที่ระบบเริ่มเก็บชื่อผู้ส่ง ข้อมูลก่อนหน้านั้นแยกไม่ได้ว่าใครส่ง จึงไม่นำมาตัดสิน
+    const logStart = log.length ? log.map((l) => l.date).sort()[0] : today;
+    const start = from > logStart ? from : logStart;
+    const days = start <= end ? schoolDays(start, end, holidays) : [];
 
     // กลุ่ม: ใช้ข้อมูลจากตารางเวร (ชื่อบัญชี + ชื่อสมาชิกจริง)
     const groups = new Map<string, { account: string; members: string[]; homeClass: string; rows: DayRow[]; elsewhere: DayRow[] }>();
@@ -132,7 +135,7 @@ export default function CouncilActivity46({ inspections }: { inspections: Inspec
     }
     // ตรวจเขตอื่นที่ไม่ใช่เขตของตัวเอง (ช่วยกลุ่มอื่น)
     for (const l of log) {
-      if (l.date < from || l.date > end) continue;
+      if (l.date < start || l.date > end) continue;
       const g = groups.get(l.by);
       if (!g) continue;
       const mine = g.rows.find((r) => r.date === l.date);
@@ -150,7 +153,7 @@ export default function CouncilActivity46({ inspections }: { inspections: Inspec
     });
     list.sort((a, b) => (a.percent ?? 101) - (b.percent ?? 101) || a.account.localeCompare(b.account, "th"));
     const unverified = log.filter((l) => !l.verified && l.date >= from && l.date <= end).length;
-    return { list, days: days.length, logStart: log.length ? log.map((l) => l.date).sort()[0] : "", unverified };
+    return { list, days: days.length, logStart, start, unverified };
   }, [data, schedules, inspections, from, to]);
 
   const card = "rounded-3xl border border-emerald-100 bg-white p-4 sm:p-5";
@@ -198,7 +201,7 @@ export default function CouncilActivity46({ inspections }: { inspections: Inspec
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             <div className="rounded-2xl bg-sky-50 p-2.5">
               <div className="text-2xl font-bold text-sky-700">{result.days}</div>
-              <div className="text-xs text-slate-500">วันเรียน</div>
+              <div className="text-xs leading-tight text-slate-500">วันเรียนที่นับ</div>
             </div>
             <div className="rounded-2xl bg-emerald-50 p-2.5">
               <div className="text-2xl font-bold text-emerald-700">{result.list.filter((g) => (g.percent ?? 0) >= 80).length}</div>
@@ -212,8 +215,8 @@ export default function CouncilActivity46({ inspections }: { inspections: Inspec
         )}
         <div className="mt-3 rounded-2xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
           <AlertCircle className="mr-1 inline h-4 w-4" />
-          ระบบเริ่มเก็บชื่อผู้ส่งผลตรวจตั้งแต่ {result?.logStart ? thaiDate(result.logStart) : "วันนี้ (20 ธ.ค. 69)"} ผลตรวจก่อนหน้านั้นไม่รู้ว่าใครส่ง จึงแสดงเป็น
-          "ไม่ทราบผู้ส่ง" และไม่นำมาคิดร้อยละ
+          ระบบเริ่มเก็บชื่อผู้ส่งผลตรวจตั้งแต่ {result ? thaiDate(result.logStart) : "วันนี้"} จึงนับให้ตั้งแต่วันนั้นเป็นต้นไปเท่านั้น
+          (ผลตรวจก่อนหน้านั้นไม่รู้ว่าใครส่ง จึงไม่นำมาตัดสินกลุ่มไหน)
           {result && result.unverified > 0 && (
             <> · มี {result.unverified} รายการที่สภาเข้าระบบแบบเดิม (ยังไม่ได้ยืนยันกับเซิร์ฟเวอร์)</>
           )}
