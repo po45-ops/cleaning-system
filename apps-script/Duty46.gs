@@ -85,6 +85,7 @@ function route46Post_(action, data) {
     case 'logInspection46': return d46Need_(data, ['admin', 'student'], function (s) { return d46LogInspection_(data, s); });
     case 'saveDuty46': return d46Need_(data, ['admin', 'student', 'teacher', 'director'], function (s) { return d46SaveDuty_(data, s); });
     case 'saveTeacherScore46': return d46Need_(data, ['teacher', 'director', 'admin'], function (s) { return d46SaveTeacherScore_(data, s); });
+    case 'deleteTeacherScore46': return d46Need_(data, ['admin'], function (s) { return d46DeleteTeacherScore_(data, s); });
     case 'saveAck46': return d46Need_(data, ['teacher', 'director', 'admin'], function (s) { return d46SaveAck_(data, s); });
     case 'saveTable46': return d46Need_(data, ['admin'], function (s) { return d46SaveTable_(data, s); });
     case 'setPassword46': return d46Need_(data, ['admin'], function (s) { return d46SetPassword_(data, s); });
@@ -286,13 +287,15 @@ function d46SaveTeacherScore_(data, s) {
   const today = d46DateKey_(new Date());
   const date = d46DateKey_(data.date) || today;
   const earliest = d46DateKey_(new Date(Date.now() - 7 * 86400000));
-  if (date > today || date < earliest) return json_({ status: 'error', message: 'ให้คะแนนย้อนหลังได้ไม่เกิน 7 วัน' });
+  // แอดมินแก้คะแนนแทนครูได้ (กรณีครูกดผิด) ย้อนหลังได้ไม่จำกัด
+  const adminFix = s.role === 'admin' && data.forTeacherId;
+  if (date > today || (!adminFix && date < earliest)) return json_({ status: 'error', message: 'ให้คะแนนย้อนหลังได้ไม่เกิน 7 วัน' });
   const zoneId = Number(data.zoneId);
   if (!d46ZoneValid_(zoneId)) return json_({ status: 'error', message: 'กรุณาเลือกเขต' });
   const raw = Array.isArray(data.items) ? data.items : [];
   if (raw.length !== 4) return json_({ status: 'error', message: 'กรุณาให้คะแนนให้ครบทุกข้อ' });
   const items = raw.map(function (v) { return Math.max(0, Math.min(2, Math.round(Number(v) || 0))); });
-  const person = String(s.id || s.role);
+  const person = adminFix ? String(data.forTeacherId) : String(s.id || s.role);
   if (s.role === 'teacher') {
     const me = d46Rows_('teachers').filter(function (r) { return String(r.TeacherID) === person; })[0];
     if (me && d46List_(me.HomeroomGrades).indexOf(d46ZoneGrade_(zoneId)) >= 0) {
@@ -306,6 +309,27 @@ function d46SaveTeacherScore_(data, s) {
       return d46DateKey_(r.Date) === date && Number(r.ZoneID) === zoneId && String(r.TeacherID) === person;
     }, [date + '_' + zoneId + '_' + person, date, zoneId, person, items.join(' '), total, note, new Date()]);
     return json_({ status: 'success' });
+  });
+}
+
+// แอดมินลบคะแนนที่ครูให้ (ระบุ วันที่ + เขต + รหัสครู)
+function d46DeleteTeacherScore_(data, s) {
+  const date = d46DateKey_(data.date);
+  const zoneId = Number(data.zoneId);
+  const person = String(data.teacherId || '');
+  if (!date || !zoneId || !person) return json_({ status: 'error', message: 'ข้อมูลไม่ครบ' });
+  return withWriteLock_(function () {
+    const sh = d46Sheet_('tscore');
+    const rows = d46Rows_('tscore');
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const r = rows[i];
+      if (d46DateKey_(r.Date) === date && Number(r.ZoneID) === zoneId && String(r.TeacherID) === person) {
+        sh.deleteRow(i + 2);
+        audit_(data, 'deleteTeacherScore46', date + '_' + zoneId + '_' + person, 'success');
+        return json_({ status: 'success' });
+      }
+    }
+    return json_({ status: 'error', message: 'ไม่พบคะแนนนี้' });
   });
 }
 
