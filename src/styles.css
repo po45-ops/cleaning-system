@@ -208,3 +208,5 @@ button.bg-blue-600:active:not(:disabled), button.bg-violet-600:active:not(:disab
 
 /* เหรียญอันดับ */
 .medal { box-shadow: 0 3px 0 rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.6); }
+
+.stat-3d { box-shadow: 0 6px 16px -12px rgba(15, 23, 42, 0.35), inset 0 -3px 0 rgba(15, 23, 42, 0.04); }

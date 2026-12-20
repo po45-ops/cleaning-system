@@ -332,7 +332,7 @@ export default function PublicDashboard({
 
       <div className="space-y-4 bg-slate-50/50 p-3 sm:space-y-6 sm:p-7">
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <article className="rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm sm:p-5">
+          <article className="stat-3d rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-3 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-bold text-slate-700">ตรวจเสร็จแล้ว</p>
@@ -353,7 +353,7 @@ export default function PublicDashboard({
             </div>
           </article>
 
-          <article className="rounded-2xl border border-amber-100 bg-white p-4 shadow-sm sm:p-5">
+          <article className="stat-3d rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-3 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-bold text-slate-700">รออนุมัติ</p>
@@ -368,7 +368,7 @@ export default function PublicDashboard({
             </div>
           </article>
 
-          <article className="rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm sm:p-5">
+          <article className="stat-3d rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50 to-white p-3 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-bold text-slate-700">คะแนนเฉลี่ย</p>
@@ -385,7 +385,7 @@ export default function PublicDashboard({
             </div>
           </article>
 
-          <article className="rounded-2xl border border-rose-100 bg-white p-4 shadow-sm sm:p-5">
+          <article className="stat-3d rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50 to-white p-3 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-bold text-slate-700">ไม่ผ่าน</p>
@@ -426,7 +426,7 @@ export default function PublicDashboard({
                     type="button"
                     onClick={() => setOpenZoneId(zone.id)}
                     aria-label={`${zone.name} ${meta.label}`}
-                    className={`group relative flex aspect-square min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-2 text-center shadow-sm transition active:scale-95 hover:-translate-y-0.5 hover:shadow-lg md:aspect-auto md:flex-row md:justify-start md:gap-4 md:rounded-2xl md:px-5 md:py-4 md:text-left ${meta.cardClass}`}
+                    className={`group relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border p-2 py-2.5 text-center shadow-[0_3px_0_rgba(15,23,42,0.06)] transition active:scale-95 hover:-translate-y-0.5 hover:shadow-lg md:aspect-auto md:flex-row md:justify-start md:gap-4 md:rounded-2xl md:px-5 md:py-4 md:text-left ${meta.cardClass}`}
                   >
                     {hasNote && (
                       <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-500" />

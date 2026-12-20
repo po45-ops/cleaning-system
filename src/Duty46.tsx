@@ -22,7 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { formatDateKey, parseLocalDate } from "./date-utils";
-import { Char, PageHero } from "./ui3d";
+import { Char } from "./ui3d";
 
 export const API_URL =
   "https://script.google.com/macros/s/AKfycbwfmqSlIqJ0-2CoAQ1Uv7nrL47x3zsqToUWP0brNiHBnJGFIvz450w33ANBmltvOjNPTg/exec";
@@ -402,12 +402,20 @@ export const computeIndicators = (
   };
 };
 
-const Meter = ({ value }: { value: number | null }) => (
-  <div className="meter-3d h-3 w-full overflow-hidden rounded-full bg-slate-100">
-    <div
-      className={`h-full rounded-full ${value === null ? "" : value >= TARGET ? "bg-emerald-500" : "bg-amber-400"}`}
-      style={{ width: `${Math.min(100, value ?? 0)}%` }}
-    />
+const Meter = ({ value, target = false }: { value: number | null; target?: boolean }) => (
+  <div className="relative">
+    <div className="meter-3d h-3 w-full overflow-hidden rounded-full bg-slate-100">
+      <div
+        className={`h-full rounded-full ${value === null ? "" : value >= TARGET ? "bg-emerald-500" : "bg-amber-400"}`}
+        style={{ width: `${Math.min(100, value ?? 0)}%` }}
+      />
+    </div>
+    {target && (
+      <>
+        <span className="absolute -top-1 h-5 w-0.5 rounded bg-emerald-700" style={{ left: `${TARGET}%` }} />
+        <span className="absolute -top-5 -translate-x-1/2 text-[10px] font-bold text-emerald-700" style={{ left: `${TARGET}%` }}>{TARGET}%</span>
+      </>
+    )}
   </div>
 );
 
@@ -431,27 +439,28 @@ export function ProjectEvaluation46({ inspections }: { inspections: Inspection46
           <BarChart3 className="text-emerald-600" /> ผลการประเมินโครงงานคุณธรรม 4+6
         </h2>
         <p className="mb-3 pr-20 text-sm text-slate-500">เกณฑ์ผ่านทุกข้อ ร้อยละ {TARGET} ขึ้นไป คำนวณจากข้อมูลในระบบโดยอัตโนมัติ ไม่นับวันหยุดและเสาร์-อาทิตย์</p>
-        <div className="flex flex-wrap gap-3 text-sm">
-          <label>
-            ตั้งแต่{" "}
-            <input id="eval46-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-xl border border-emerald-200 p-2 text-base" />
+        <div className="grid grid-cols-2 gap-2 text-sm">
+          <label className="min-w-0">
+            <span className="mb-1 block text-xs font-bold text-slate-600">ตั้งแต่</span>
+            <input id="eval46-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-full min-w-0 rounded-xl border border-emerald-200 p-2 text-sm" />
           </label>
-          <label>
-            ถึง <input id="eval46-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-xl border border-emerald-200 p-2 text-base" />
+          <label className="min-w-0">
+            <span className="mb-1 block text-xs font-bold text-slate-600">ถึง</span>
+            <input id="eval46-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-full min-w-0 rounded-xl border border-emerald-200 p-2 text-sm" />
           </label>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-3 text-center sm:grid-cols-3">
+        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-2xl bg-sky-50 p-3">
-            <div className="text-3xl font-bold text-sky-700">{result.days}</div>
+            <div className="text-2xl font-bold text-sky-700 sm:text-3xl">{result.days}</div>
             <div className="text-xs text-slate-500">วันเรียน</div>
           </div>
           <div className="rounded-2xl bg-emerald-50 p-3">
-            <div className="text-3xl font-bold text-emerald-700">{result.coverage ?? "-"}%</div>
+            <div className="text-2xl font-bold text-emerald-700 sm:text-3xl">{result.coverage ?? "-"}%</div>
             <div className="text-xs text-slate-500">สภาตรวจครอบคลุม</div>
           </div>
-          <div className="col-span-2 rounded-2xl bg-amber-50 p-3 sm:col-span-1">
-            <div className="text-3xl font-bold text-amber-700">{base ?? "-"}%</div>
-            <div className="text-xs text-slate-500">คะแนนเฉลี่ยภาคเรียนที่ 1 (จุดตั้งต้น)</div>
+          <div className="rounded-2xl bg-amber-50 p-3">
+            <div className="text-2xl font-bold text-amber-700 sm:text-3xl">{base ?? "-"}%</div>
+            <div className="text-xs leading-tight text-slate-500">คะแนนเทอม 1 (ตั้งต้น)</div>
           </div>
         </div>
         <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-3 text-white">
@@ -470,7 +479,7 @@ export function ProjectEvaluation46({ inspections }: { inspections: Inspection46
             : { badge: "bg-orange-100 text-orange-800", bar: "#fb923c" };
         const pass = r.value !== null && r.value >= TARGET;
         return (
-          <div key={r.label} className={`${card} border-l-4`} style={{ borderLeftColor: tone.bar }}>
+          <div key={r.label} className={`${card} border-l-4 !p-3 sm:!p-4`} style={{ borderLeftColor: tone.bar }}>
             <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <span className={`mb-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${tone.badge}`}>โครงงาน{r.project}</span>
@@ -490,7 +499,9 @@ export function ProjectEvaluation46({ inspections }: { inspections: Inspection46
                 </span>
               </div>
             </div>
-            <Meter value={r.value} />
+            <div className="mt-5">
+              <Meter value={r.value} target />
+            </div>
             <p className="mt-1.5 text-xs text-slate-500">{r.detail}</p>
           </div>
         );
@@ -535,13 +546,6 @@ export function StaffApp46({
       <main className="mx-auto max-w-4xl space-y-4 p-4">
         {error && <p className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
         {!data && !error && <p className="py-10 text-center text-slate-500">กำลังโหลดข้อมูล...</p>}
-        {data && tab === "home" && (
-          <PageHero
-            title={user.role === "director" ? "สวัสดีครับ ท่านผู้อำนวยการ" : `สวัสดี ${me?.name || "คุณครู"}`}
-            subtitle={user.role === "director" ? "ดูภาพรวมเวรของสัปดาห์นี้" : "ขอบคุณที่ช่วยดูแลน้อง ๆ ทำเวรนะครับ"}
-            char={user.role === "director" ? "director" : "teacher"}
-          />
-        )}
         {data && tab === "eval" && <ProjectEvaluation46 inspections={inspections} />}
         {data && tab === "home" && user.role === "teacher" && me && <TeacherHome data={data} me={me} inspections={inspections} />}
         {data && tab === "home" && user.role === "director" && <DirectorHome data={data} inspections={inspections} />}
@@ -597,13 +601,14 @@ function TeacherHome({ data, me, inspections }: { data: Data46; me: Teacher46; i
   };
   return (
     <>
-      <section className={`${card} border-t-4 border-t-blue-500`}>
-        <h2 className="mb-2 flex items-center gap-2 text-lg font-bold">
+      <section className={`${card} relative overflow-hidden border-t-4 border-t-blue-500`}>
+        <Char name="teacher" className="absolute right-2 top-2 h-28 w-auto" />
+        <h2 className="mb-2 flex min-h-[2.5rem] items-center gap-2 pr-20 text-lg font-bold">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100"><ClipboardCheck className="h-5 w-5 text-blue-600" /></span> ครูเวรประจำวัน
         </h2>
         {onDuty ? (
           <div className="space-y-3">
-            <p className="font-semibold">วันนี้ (วัน{dayName}) ครูเป็นครูเวร</p>
+            <p className="min-h-[3.5rem] pr-20 font-semibold">วันนี้ (วัน{dayName}) ครูเป็นครูเวร</p>
             <ZoneTodayGrid inspections={inspections} date={today} />
             <p className="text-xs text-slate-500">เขตสีเหลืองยังไม่มีพี่สภาตรวจ ครูช่วยเตือนพี่สภาได้</p>
             {done ? (
@@ -627,7 +632,7 @@ function TeacherHome({ data, me, inspections }: { data: Data46; me: Teacher46; i
             )}
           </div>
         ) : (
-          <p className="text-slate-600">
+          <p className="min-h-[4.5rem] pr-24 text-slate-600">
             วันนี้ครูไม่ได้เป็นครูเวร{nextDuty ? ` · เวรครั้งถัดไป วัน${DAY_NAMES[parseLocalDate(nextDuty).getDay()]}ที่ ${thaiDate(nextDuty)}` : ""}
           </p>
         )}
@@ -712,11 +717,12 @@ function DirectorHome({ data, inspections }: { data: Data46; inspections: Inspec
   };
   return (
     <>
-      <section className={`${card} border-t-4 border-t-orange-500`}>
-        <h2 className="mb-1 flex items-center gap-2 text-lg font-bold">
+      <section className={`${card} relative overflow-hidden border-t-4 border-t-orange-500`}>
+        <Char name="director" className="absolute right-3 top-2 h-24 w-auto" />
+        <h2 className="mb-1 flex items-center gap-2 pr-20 text-lg font-bold">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100"><CalendarDays className="h-5 w-5 text-orange-600" /></span> สรุปสัปดาห์นี้
         </h2>
-        <p className="mb-3 text-xs text-slate-500">สัปดาห์เริ่ม {thaiDate(week)}</p>
+        <p className="mb-3 min-h-[2.5rem] text-xs text-slate-500">สัปดาห์เริ่ม {thaiDate(week)}</p>
         <div className="mb-3 grid grid-cols-2 gap-3 text-center">
           <div className="rounded-2xl bg-orange-50 p-3">
             <div className="text-3xl font-bold text-orange-700">{pct(checked, days.length * 9) ?? "-"}%</div>
@@ -818,7 +824,7 @@ export function MondayAnnounce46({ inspections }: { inspections: Inspection46[] 
 }
 
 // ---------------------------------------------------------------- แอดมิน: จัดการข้อมูล
-type TableKey = "students" | "teachers" | "holidays";
+export type TableKey = "students" | "teachers" | "holidays";
 const COLUMNS: Record<TableKey, Array<{ key: string; label: string; width?: string }>> = {
   students: [
     { key: "StudentID", label: "เลขประจำตัว", width: "6rem" },
@@ -865,9 +871,9 @@ const toRows = (data: Data46, table: TableKey): Row[] => {
   return data.holidays.map((h) => ({ Date: h.date, Name: h.name, Note: h.note ?? "" }));
 };
 
-export function AdminData46() {
+export function AdminData46({ initialTable = "teachers", hideTabs = false }: { initialTable?: TableKey; hideTabs?: boolean } = {}) {
   const { data, error } = useData46();
-  const [table, setTable] = useState<TableKey>("teachers");
+  const [table, setTable] = useState<TableKey>(initialTable);
   const [rows, setRows] = useState<Row[]>([]);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -910,9 +916,9 @@ export function AdminData46() {
     <div className="mx-auto max-w-5xl space-y-4">
       <div className={card}>
         <h2 className="mb-3 flex items-center gap-2 text-xl font-bold">
-          <Database className="text-emerald-600" /> จัดการข้อมูล
+          <Database className="text-emerald-600" /> {hideTabs ? (table === "teachers" ? "ครูและวันเวร" : table === "students" ? "รายชื่อนักเรียน" : "วันหยุด") : "จัดการข้อมูล"}
         </h2>
-        <div className="mb-3 flex flex-wrap gap-2">
+        <div className={`mb-3 flex flex-wrap gap-2 ${hideTabs ? "hidden" : ""}`}>
           {(["teachers", "students", "holidays"] as TableKey[]).map((t) => (
             <button
               key={t}
@@ -960,7 +966,7 @@ export function AdminData46() {
           {msg && <span className="self-center text-sm font-bold text-emerald-700">{msg}</span>}
         </div>
       </div>
-      <div className={card}>
+      <div className={`${card} ${hideTabs && table !== "teachers" ? "hidden" : ""}`}>
         <h3 className="mb-2 font-bold">รหัสผ่านสำหรับครูและ ผอ.</h3>
         <p className="mb-3 text-sm text-slate-500">
           ครูทุกคนใช้รหัสเดียวกัน แล้วเลือกชื่อตัวเองตอนเข้าระบบ · สถานะตอนนี้: ครู {data.passwordSet?.teacher ? "ตั้งแล้ว" : "ยังไม่ตั้ง"} · ผอ.{" "}

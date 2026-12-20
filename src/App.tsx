@@ -64,6 +64,11 @@ import {
   Home,
   LogIn,
   Settings,
+  Eye,
+  EyeOff,
+  Trophy,
+  Star as StarIcon,
+  AlertTriangle,
 } from "lucide-react";
 import { Char, StepHeader } from "./ui3d";
 import PublicDashboard from "./PublicDashboard";
@@ -671,7 +676,7 @@ export default function App() {
   const [user, setUser] = useState<AuthUser | null>(readStoredAuthUser);
 
   const [activeTab, setActiveTab] = useState<AppTab>("overview");
-  const [settingsTab, setSettingsTab] = useState<"passwords" | "data">("passwords");
+  const [settingsTab, setSettingsTab] = useState<"passwords" | "teachers" | "students" | "holidays">("passwords");
   const [showLogin, setShowLogin] = useState(false);
   const [inspections, setInspections] = useState<InspectionRecord[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
@@ -1261,21 +1266,6 @@ export default function App() {
             {user.role === "admin" && (
               <CouncilOverviewCard inspections={inspections} />
             )}
-            {user.role === "student" && (
-              <section className="relative mb-4 overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 p-4 pr-28 text-white shadow-[0_14px_28px_-16px_rgba(4,120,87,0.8)]">
-                <div className="absolute -left-6 -top-10 h-28 w-28 rounded-full bg-white/10" />
-                <p className="relative text-sm text-emerald-50">สวัสดี พี่สภา {user.id}</p>
-                <p className="relative text-lg font-bold leading-snug">วันนี้มาช่วยกันทำให้โรงเรียนใสปิ๊งกัน!</p>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("student")}
-                  className="relative mt-3 inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2 text-sm font-bold text-emerald-700 shadow-[0_3px_0_rgba(4,120,87,0.35)] active:translate-y-0.5"
-                >
-                  <Camera className="h-4 w-4" /> ไปบันทึกผลตรวจ
-                </button>
-                <Char name="council" className="absolute bottom-0 right-3 h-[115%] max-h-36 w-auto" />
-              </section>
-            )}
             <PublicDashboard
               inspections={inspections}
               zones={ZONES}
@@ -1336,13 +1326,13 @@ export default function App() {
               />
             )}
             {user.role === "admin" && (activeTab === "users" || activeTab === "data46") && (
-              <div className="mx-auto mb-4 flex max-w-md rounded-2xl border border-emerald-100 bg-white p-1 shadow-sm">
-                {([["passwords", "รหัสผ่าน"], ["data", "ข้อมูลครู นักเรียน วันหยุด"]] as const).map(([k, label]) => (
+              <div className="mx-auto mb-4 grid max-w-2xl grid-cols-4 gap-1 rounded-2xl border border-emerald-100 bg-white p-1 shadow-sm">
+                {([["passwords", "รหัสผ่าน"], ["teachers", "ครูและวันเวร"], ["students", "รายชื่อนักเรียน"], ["holidays", "วันหยุด"]] as const).map(([k, label]) => (
                   <button
                     key={k}
                     type="button"
                     onClick={() => setSettingsTab(k)}
-                    className={`flex-1 rounded-xl px-3 py-2 text-sm font-bold transition ${
+                    className={`rounded-xl px-1 py-2 text-xs font-bold leading-tight transition sm:text-sm ${
                       settingsTab === k ? "nav-3d-active" : "text-slate-500"
                     }`}
                   >
@@ -1351,7 +1341,7 @@ export default function App() {
                 ))}
               </div>
             )}
-            {user.role === "admin" && (activeTab === "users" || activeTab === "data46") && settingsTab === "data" && <AdminData46 />}
+            {user.role === "admin" && (activeTab === "users" || activeTab === "data46") && settingsTab !== "passwords" && <AdminData46 key={settingsTab} initialTable={settingsTab} hideTabs />}
             {user.role === "admin" && activeTab === "eval46" && (
               <ProjectEvaluation46 inspections={inspections} />
             )}
@@ -1507,6 +1497,7 @@ function LoginScreen({
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isChecking, setIsChecking] = useState(false);
+  const [showPw, setShowPw] = useState(false);
   const normalizedStudentId = studentId.trim();
   const storedStudentCredential = studentCredentials.find(
     (credential) => credential.id === normalizedStudentId
@@ -1622,8 +1613,8 @@ function LoginScreen({
               <Shield className="w-10 h-10 text-emerald-500" />
             )}
           </div>
-          <h1 className="text-2xl font-bold text-emerald-900">
-            ระบบตรวจเวรทำความสะอาด
+          <h1 className="text-2xl font-black leading-tight text-emerald-900 sm:text-3xl">
+            ระบบตรวจเวร<br />ทำความสะอาด
           </h1>
           <p className="text-emerald-700/80">โรงเรียนไตรธารวิทยา</p>
         </div>
@@ -1696,7 +1687,7 @@ function LoginScreen({
                     placeholder="เช่น สภา01"
                     value={studentId}
                     onChange={(e) => setStudentId(e.target.value)}
-                    className="w-full pl-10 p-3 border rounded-xl outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50"
+                    className="w-full pl-10 p-3 border-2 border-emerald-100 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
                   />
                 </div>
               </div>
@@ -1707,12 +1698,20 @@ function LoginScreen({
                 <div className="relative">
                   <Lock className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
-                    type="password"
+                    type={showPw ? "text" : "password"}
                     placeholder="กรอกรหัสผ่าน"
                     value={studentPassword}
                     onChange={(e) => setStudentPassword(e.target.value)}
-                    className="w-full pl-10 p-3 border rounded-xl outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50"
+                    className="w-full pl-10 pr-11 p-3 border-2 border-emerald-100 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPw((v) => !v)}
+                    aria-label={showPw ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-500 hover:text-emerald-700"
+                  >
+                    {showPw ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
                 </div>
               </div>
             </div>
@@ -1724,13 +1723,21 @@ function LoginScreen({
               <div className="relative">
                 <Key className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
-                  type="password"
+                  type={showPw ? "text" : "password"}
                   placeholder="กรอกรหัสผ่าน"
                   value={password}
                   minLength={MIN_ADMIN_PASSWORD_LENGTH}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 p-3 border rounded-xl outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50"
+                  className="w-full pl-10 pr-11 p-3 border-2 border-emerald-100 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPw((v) => !v)}
+                  aria-label={showPw ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-500 hover:text-emerald-700"
+                >
+                  {showPw ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
               </div>
               {!adminCredential && (
                 <p className="mt-2 text-xs text-amber-700">
@@ -1745,7 +1752,10 @@ function LoginScreen({
             disabled={isChecking}
             className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60 text-white font-bold py-3.5 rounded-xl shadow-lg mt-4"
           >
-            {isChecking ? "กำลังตรวจสอบ..." : "เข้าสู่ระบบ"}
+            <span className="inline-flex items-center gap-2">
+              {isChecking ? "กำลังตรวจสอบ..." : "เข้าสู่ระบบ"}
+              {!isChecking && <LogIn className="h-5 w-5" />}
+            </span>
           </button>
         </form>
         )}
@@ -1753,9 +1763,9 @@ function LoginScreen({
         <button
           type="button"
           onClick={onBack}
-          className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 transition hover:border-emerald-300 hover:text-emerald-700"
+          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-emerald-500 bg-white px-4 py-3 text-base font-bold text-emerald-700 shadow-[0_3px_0_rgba(4,120,87,0.25)] transition hover:bg-emerald-50 active:translate-y-0.5"
         >
-          <Home className="h-4 w-4" /> กลับไปดูภาพรวมสาธารณะ
+          <Home className="h-5 w-5" /> ดูภาพรวมวันนี้
         </button>
       </div>
     </div>
@@ -1892,14 +1902,10 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
 
   return (
     <div className="bg-white rounded-3xl border border-emerald-100 p-4 sm:p-6 max-w-2xl mx-auto">
-      <div className="relative -mx-4 -mt-4 mb-5 overflow-hidden rounded-t-3xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 px-4 py-4 pr-24 text-white sm:-mx-6 sm:-mt-6 sm:px-6">
-        <div className="absolute -left-8 -top-10 h-28 w-28 rounded-full bg-white/10" />
-        <h2 className="relative text-base sm:text-xl font-bold flex items-center gap-2">
-          <Upload className="h-5 w-5" /> บันทึกการตรวจเวรประจำวัน
-        </h2>
-        <p className="relative mt-1 text-sm text-emerald-50">ทำตามขั้นตอน 1 ถึง 4 ได้เลย</p>
-        <Char name="council" className="absolute bottom-0 right-3 h-[120%] max-h-28 w-auto" />
-      </div>
+      <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-emerald-900 sm:text-xl">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100"><Upload className="h-5 w-5 text-emerald-600" /></span>
+        บันทึกการตรวจเวรประจำวัน
+      </h2>
 
       {message && (
         <div className="bg-green-50 text-green-700 p-4 rounded-lg mb-6 flex items-center gap-2">
@@ -1908,7 +1914,7 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <StepHeader step={1} title="เลือกวันที่และเขตที่ตรวจ" hint="เลือกเขตแล้ว จุดตรวจและรายชื่อน้องจะขึ้นมา" />
+        <StepHeader step={1} title="เลือกเขตและจุดตรวจ" hint="เลือกเขตแล้ว จุดตรวจและรายชื่อน้องจะขึ้นมา" />
         <details className="group rounded-2xl border border-emerald-100 bg-emerald-50/40">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-3 text-sm font-bold text-emerald-800">
             <span>ดูจุดตรวจทั้ง {ZONES.length} เขต</span>
@@ -1942,8 +1948,8 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
           </div>
         </details>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="min-w-0">
             <label className="block text-sm font-semibold mb-2">
               วันที่ตรวจ{" "}
               <span className="text-xs text-red-500 font-normal">
@@ -2045,33 +2051,36 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
           </div>
         )}
 
-        <StepHeader step={2} title="เช็กชื่อน้องที่มาทำเวร" hint="ทุกคนถูกติ๊กว่ามาไว้แล้ว แตะชื่อคนที่ไม่มา" />
+        <StepHeader step={2} title="เช็กชื่อและให้คะแนน" hint="ทุกคนถูกติ๊กว่ามาไว้แล้ว แตะชื่อคนที่ไม่มา" />
         <AttendanceCheck zoneId={formData.zoneId} onChange={setAttendance} />
 
         <div>
-          <div className="mb-3">
-            <StepHeader step={3} title="ให้คะแนนความสะอาด" />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <p className="mb-2 text-sm font-bold text-emerald-900">เกณฑ์การให้คะแนน</p>
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
             {RUBRIC.map((r) => (
               <div
                 key={r.score}
                 onClick={() => setFormData({ ...formData, score: r.score })}
-                className={`p-3 rounded-2xl border-2 cursor-pointer transition-all ${
+                className={`flex cursor-pointer flex-col items-start gap-1.5 rounded-2xl border-2 p-2.5 text-sm transition-all min-[420px]:flex-row ${r.color} ${
                   formData.score === r.score
-                    ? r.color
-                    : "border-slate-200 hover:border-emerald-300"
+                    ? "ring-2 ring-offset-1 ring-emerald-500 shadow-[0_4px_0_rgba(15,23,42,0.12)]"
+                    : "border-transparent opacity-80 hover:opacity-100"
                 }`}
               >
-                <div className="flex justify-between items-center font-bold">
-                  <span>
-                    {r.score} คะแนน - {r.label}
-                  </span>
-                  {formData.score === r.score && (
-                    <CheckCircle className="w-5 h-5" />
-                  )}
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-[0_2px_0_rgba(0,0,0,0.15)] ${["bg-red-500", "bg-amber-500", "bg-blue-500", "bg-emerald-500"][Number(r.score)]}`}>
+                  {Number(r.score) === 3 ? <Trophy className="h-5 w-5" /> : Number(r.score) === 2 ? <StarIcon className="h-5 w-5" /> : Number(r.score) === 1 ? <AlertTriangle className="h-5 w-5" /> : <XCircle className="h-5 w-5" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex justify-between items-center font-bold">
+                    <span>
+                      {r.score} คะแนน - {r.label}
+                    </span>
+                    {formData.score === r.score && (
+                      <CheckCircle className="w-5 h-5" />
+                    )}
+                  </div>
+                  <p className="text-xs mt-1 opacity-80">{r.desc}</p>
                 </div>
-                <p className="text-xs mt-1 opacity-80">{r.desc}</p>
               </div>
             ))}
           </div>
@@ -2079,7 +2088,7 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
 
         <div>
           <div className="mb-3">
-            <StepHeader step={4} title="ถ่ายรูปประกอบ 3 รูป และหมายเหตุ" />
+            <StepHeader step={3} title="แนบหลักฐานและส่งข้อมูล" hint="ถ่ายรูปประกอบ 3 รูป และเขียนหมายเหตุ (ถ้ามี)" />
           </div>
           <div className="grid grid-cols-3 gap-3 mb-3">
             {images.map((src, idx) => (
@@ -2800,7 +2809,7 @@ function TeacherApproval({
           <CheckCircle className="w-5 h-5 text-emerald-500" />{" "}
           ประวัติการตรวจสอบล่าสุด
         </h2>
-        <div className="space-y-3">
+        <div className="space-y-1.5">
           {history.length === 0 ? (
             <div className="text-center py-2">
               <img src="/cleaning-system/img/empty-history.webp" alt="" aria-hidden="true" width={200} height={200} className="w-28 h-28 mx-auto mb-1 object-contain rounded-2xl" />
@@ -2810,13 +2819,13 @@ function TeacherApproval({
             history.map((item) => (
               <div
                 key={item.id}
-                className="flex justify-between items-center gap-2 px-3 py-2.5 bg-white hover:bg-emerald-50/50 transition-colors rounded-2xl border border-emerald-100 text-sm"
+                className="flex justify-between items-center gap-2 px-2.5 py-1.5 bg-emerald-50/40 hover:bg-emerald-50 transition-colors rounded-xl text-sm"
               >
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-bold text-slate-800 whitespace-nowrap">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <span className="w-12 shrink-0 font-bold text-slate-800 whitespace-nowrap">
                     {ZONES.find((z) => z.id === Number(item.zoneId))?.name}
                   </span>
-                  <span className="truncate text-xs text-slate-500">
+                  <span className="truncate text-xs text-slate-600">
                     {formatThaiDateShort(item.date)}
                   </span>
                 </div>
