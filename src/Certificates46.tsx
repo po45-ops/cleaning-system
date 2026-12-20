@@ -13,7 +13,8 @@ import { parseLocalDate } from "./date-utils";
 import { pct, todayKey, ZONE_GRADES } from "./Duty46";
 import { defaultAwardMonth, recentMonths, useMonthlyResult } from "./MonthlyScore46";
 import { monthlyAwards, monthRange, thaiMonth } from "./monthly46";
-import type { Data46 } from "./Duty46";
+import type { Data46, Student46 } from "./Duty46";
+import { readGroupMembers } from "./CouncilCredentialNames";
 import { computeCouncilActivity, loadSchedule, monthsBetween } from "./CouncilActivity46";
 import type { InspectionLite } from "./CouncilActivity46";
 import type { MonthlySchedule } from "./CouncilScheduleWidget";
@@ -30,6 +31,8 @@ type Cert = {
   detail: string;
   period: string;
   include: boolean;
+  /** คำเตือนให้ครูตรวจก่อนพิมพ์ เช่น หาชื่อเต็มไม่เจอ */
+  warn?: string;
 };
 
 const FRAME = "/cleaning-system/img/cert-frame-v2.webp";
@@ -86,6 +89,28 @@ const thaiLongDate = (key: string) => {
   const month = d.toLocaleDateString("th-TH", { month: "long" });
   return `${d.getDate()} ${month} พ.ศ. ${d.getFullYear() + 543}`;
 };
+// หาชื่อเต็ม (คำนำหน้า + ชื่อ + นามสกุล) จากรายชื่อนักเรียน ด้วยชื่อที่เก็บไว้ในกลุ่มสภา
+const PREFIX_RE = /^(เด็กชาย|เด็กหญิง|ด\.ช\.|ด\.ญ\.|นางสาว|นาย|น\.ส\.)\s*/;
+const matchStudent = (raw: string, students: Student46[], homeClass: string): { text: string; warn?: string } => {
+  const name = String(raw || "").trim();
+  if (!name) return { text: "" };
+  const parts = name.replace(PREFIX_RE, "").trim().split(/\s+/);
+  const [first, last] = [parts[0], parts.slice(1).join(" ")];
+  let found = students.filter((s) => s.active && s.first.trim() === first && (!last || s.last.trim() === last));
+  if (found.length > 1 && homeClass) {
+    const same = found.filter((s) => s.grade === homeClass);
+    if (same.length === 1) found = same;
+  }
+  if (found.length === 1) {
+    const s = found[0];
+    return { text: `${s.prefix}${s.first} ${s.last}`.trim() };
+  }
+  return {
+    text: name,
+    warn: found.length > 1 ? `มีนักเรียนชื่อ "${first}" มากกว่า 1 คน กรุณาใส่ชื่อ-นามสกุลให้ถูกคน` : `ไม่พบ "${name}" ในรายชื่อนักเรียน กรุณาตรวจชื่อ-นามสกุล`,
+  };
+};
+
 // ชื่อกลุ่มสภา เช่น สภา03 -> คณะกรรมการสภานักเรียน กลุ่มที่ 3
 const councilName = (account: string) => {
   const n = account.match(/\d+/);
@@ -214,21 +239,35 @@ const buildMonthly = (
     })
   );
   const [from, to] = monthRange(month);
-  computeCouncilActivity(data, schedules, insp, from, to)
+  // สภานักเรียนตรวจเวรดีเด่น: ไม่เกิน 3 กลุ่ม (คะแนนเท่ากันได้ทุกกลุ่ม) ต้องตรวจเองร้อยละ 80 ขึ้นไป
+  // นับเฉพาะผลตรวจที่ครูอนุมัติแล้ว แล้วออกเกียรติบัตรให้สมาชิกรายคน
+  const approvedOnly = insp.filter((i) => i.status === "approved");
+  const passed = computeCouncilActivity(data, schedules, approvedOnly, from, to)
     .list.filter((g) => g.percent !== null && g.percent >= 80 && g.known >= 3)
-    .forEach((g) =>
-      out.push({
-        key: `m-cc-${g.account}`,
-        kind: "official",
-        group: "month",
-        award: "สภานักเรียนตรวจเวรดีเด่นประจำเดือน",
-        recipient: councilName(g.account),
-        members: g.members.filter(Boolean).join("  ") || undefined,
-        detail: `ปฏิบัติหน้าที่ตรวจเวรด้วยตนเอง คิดเป็นร้อยละ ${g.percent}`,
-        period,
-        include: true,
-      })
-    );
+    .sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0) || a.account.localeCompare(b.account, "th"));
+  const topValues = [...new Set(passed.map((g) => g.percent))].slice(0, 3);
+  passed
+    .filter((g) => topValues.includes(g.percent))
+    .forEach((g) => {
+      const names = (g.members.filter((n) => String(n).trim()).length ? g.members : readGroupMembers(g.account)).filter((n) => String(n).trim());
+      const groupLabel = councilName(g.account);
+      const list = names.length ? names : [""];
+      list.forEach((raw, k) => {
+        const m = matchStudent(raw, data.students ?? [], g.homeClass);
+        out.push({
+          key: `m-cc-${g.account}-${k}`,
+          kind: "official",
+          group: "month",
+          award: "สภานักเรียนตรวจเวรดีเด่น",
+          recipient: m.text || groupLabel,
+          members: groupLabel,
+          detail: `ปฏิบัติหน้าที่ตรวจเวรด้วยตนเอง คิดเป็นร้อยละ ${g.percent}`,
+          period,
+          include: true,
+          warn: names.length ? m.warn : "ยังไม่มีรายชื่อสมาชิกกลุ่มนี้ ใส่ชื่อนักเรียนก่อนพิมพ์",
+        });
+      });
+    });
   return out;
 };
 
@@ -345,8 +384,9 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{c.award}</span>
                 {numbered[i] && <span className="text-xs text-slate-500">ที่ {numbered[i]}</span>}
               </div>
-              <input className={input} value={c.recipient} onChange={(e) => set(i, { recipient: e.target.value })} aria-label="ชื่อผู้ได้รับ" />
-              {c.members !== undefined && <input className={input} value={c.members} onChange={(e) => set(i, { members: e.target.value })} aria-label="รายชื่อสมาชิก" />}
+              <input className={input} value={c.recipient} onChange={(e) => set(i, { recipient: e.target.value, warn: undefined })} aria-label="ชื่อผู้ได้รับ" />
+              {c.members !== undefined && <input className={input} value={c.members} onChange={(e) => set(i, { members: e.target.value })} aria-label="บรรทัดใต้ชื่อ" />}
+              {c.warn && <p className="rounded-lg bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">โปรดตรวจ: {c.warn}</p>}
               <p className="text-xs text-slate-500">{c.detail} · {c.period}</p>
             </div>
           </div>
@@ -410,7 +450,7 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
         <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <h3 className="text-lg font-bold">1. เกียรติบัตรประจำเดือน</h3>
-            <p className="text-xs text-slate-500">มอบสัปดาห์แรกของเดือน · ห้องสะอาดดีเยี่ยม 1-3 · ห้องพัฒนาดีเด่น 1 ห้อง · สภานักเรียนตรวจเวรดีเด่น (ตรวจเอง 80% ขึ้นไป)</p>
+            <p className="text-xs text-slate-500">มอบสัปดาห์แรกของเดือน · ห้องสะอาดดีเยี่ยม 1-3 · ห้องพัฒนาดีเด่น 1 ห้อง · สภานักเรียนตรวจเวรดีเด่นไม่เกิน 3 กลุ่ม (ตรวจเอง 80% ขึ้นไป ออกใบให้สมาชิกรายคน)</p>
           </div>
           <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="เลือกเดือน" className="rounded-xl border border-emerald-200 bg-white p-2 text-sm font-semibold">
             {recentMonths().map((m) => (
