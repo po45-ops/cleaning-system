@@ -18,8 +18,54 @@ const D46_SHEETS = {
   ack: { name: 'Acknowledge', head: ['ID', 'WeekStart', 'PersonID', 'Role', 'Grade', 'Timestamp'] },
   insplog: { name: 'InspectionLog', head: ['InspectionID', 'Date', 'ZoneID', 'RecordedBy', 'Verified', 'Timestamp'] },
   tscore: { name: 'TeacherScore', head: ['ID', 'Date', 'ZoneID', 'TeacherID', 'Items', 'Total', 'Note', 'Timestamp'] },
+  zones: { name: 'Zones', head: ['ZoneID', 'Grade', 'FullGrade', 'Area', 'Spots', 'Toilet'] },
 };
+// ค่าเริ่มต้น 9 เขต (ใช้เมื่อแท็บ Zones ยังว่าง) — แอดมินเพิ่ม/ลดเขตได้ในหน้า ตั้งค่า > เขตพื้นที่
 const D46_ZONE_GRADES = ['ป.1', 'ป.2', 'ป.3', 'ป.4', 'ป.5', 'ป.6', 'ม.1', 'ม.2', 'ม.3'];
+let D46_ZONE_CACHE_ = null;
+
+/** รายการเขตทั้งหมด [{id, grade, fullGrade, area, spots[], toilet}] เรียงตามเลขเขต */
+function d46ZoneList_() {
+  if (D46_ZONE_CACHE_) return D46_ZONE_CACHE_;
+  let list = [];
+  try {
+    list = d46Rows_('zones')
+      .map(function (r) {
+        return {
+          id: Number(r.ZoneID),
+          grade: String(r.Grade || '').trim(),
+          fullGrade: String(r.FullGrade || '').trim(),
+          area: String(r.Area || '').trim(),
+          spots: String(r.Spots || '').split(/\s*[|\n]\s*/).filter(String),
+          toilet: String(r.Toilet || '').trim(),
+        };
+      })
+      .filter(function (z) { return z.id >= 1 && Math.floor(z.id) === z.id; })
+      .sort(function (a, b) { return a.id - b.id; });
+  } catch (err) {
+    list = [];
+  }
+  if (!list.length) {
+    list = D46_ZONE_GRADES.map(function (g, i) { return { id: i + 1, grade: g, fullGrade: '', area: '', spots: [], toilet: '' }; });
+  }
+  D46_ZONE_CACHE_ = list;
+  return list;
+}
+
+/** เลขเขตสูงสุดที่ใช้ได้ */
+function d46ZoneCount_() {
+  const list = d46ZoneList_();
+  return list.length ? list[list.length - 1].id : 9;
+}
+
+function d46ZoneValid_(zoneId) {
+  return d46ZoneList_().some(function (z) { return z.id === zoneId; });
+}
+
+function d46ZoneGrade_(zoneId) {
+  const z = d46ZoneList_().filter(function (x) { return x.id === zoneId; })[0];
+  return z ? z.grade : '';
+}
 const D46_PROP = 'DUTY46_CREDENTIALS_V1';
 const D46_TZ = 'Asia/Bangkok';
 
@@ -50,6 +96,11 @@ function route46Get_(e) {
   const action = e && e.parameter ? String(e.parameter.action || '') : '';
   if (action === 'getHolidays46') {
     return json_({ status: 'success', data: d46Rows_('holidays').map(d46Holiday_) });
+  }
+  if (action === 'getZones46') {
+    // ข้อมูลเขตพื้นที่ (ไม่มีข้อมูลส่วนตัว) ใช้ตั้งค่าหน้าเว็บตอนเปิด — custom = มีการตั้งค่าในแท็บ Zones แล้ว
+    const custom = d46Rows_('zones').some(function (r) { return Number(r.ZoneID) >= 1; });
+    return json_({ status: 'success', custom: custom, data: d46ZoneList_() });
   }
   if (action === 'getTeacherNames46') {
     // ชื่อครูเท่านั้น (ไม่มีข้อมูลอื่น) ใช้ในหน้าเข้าสู่ระบบ
@@ -183,7 +234,7 @@ function d46GetData_(data, s) {
 function d46SaveAttendance_(data, s) {
   const date = d46DateKey_(data.date);
   const zoneId = Number(data.zoneId);
-  if (!date || !(zoneId >= 1 && zoneId <= 9)) return json_({ status: 'error', message: 'ข้อมูลวันหรือเขตไม่ถูกต้อง' });
+  if (!date || !d46ZoneValid_(zoneId)) return json_({ status: 'error', message: 'ข้อมูลวันหรือเขตไม่ถูกต้อง' });
   const absent = (Array.isArray(data.absentIds) ? data.absentIds : []).map(String).slice(0, 60);
   const total = Math.max(0, Math.min(200, Number(data.total) || 0));
   const present = Math.max(0, total - absent.length);
@@ -206,7 +257,7 @@ function d46LogInspection_(data, s) {
   const id = String(data.inspectionId || '').slice(0, 40);
   const date = d46DateKey_(data.date);
   const zoneId = Number(data.zoneId);
-  if (!id || !date || !(zoneId >= 1 && zoneId <= 9)) return json_({ status: 'error', message: 'ข้อมูลไม่ครบ' });
+  if (!id || !date || !d46ZoneValid_(zoneId)) return json_({ status: 'error', message: 'ข้อมูลไม่ครบ' });
   const who = d46Who_(data, s);
   return withWriteLock_(function () {
     d46Upsert_('insplog', function (r) { return String(r.InspectionID) === id; },
@@ -237,14 +288,14 @@ function d46SaveTeacherScore_(data, s) {
   const earliest = d46DateKey_(new Date(Date.now() - 7 * 86400000));
   if (date > today || date < earliest) return json_({ status: 'error', message: 'ให้คะแนนย้อนหลังได้ไม่เกิน 7 วัน' });
   const zoneId = Number(data.zoneId);
-  if (!(zoneId >= 1 && zoneId <= 9)) return json_({ status: 'error', message: 'กรุณาเลือกเขต' });
+  if (!d46ZoneValid_(zoneId)) return json_({ status: 'error', message: 'กรุณาเลือกเขต' });
   const raw = Array.isArray(data.items) ? data.items : [];
   if (raw.length !== 4) return json_({ status: 'error', message: 'กรุณาให้คะแนนให้ครบทุกข้อ' });
   const items = raw.map(function (v) { return Math.max(0, Math.min(2, Math.round(Number(v) || 0))); });
   const person = String(s.id || s.role);
   if (s.role === 'teacher') {
     const me = d46Rows_('teachers').filter(function (r) { return String(r.TeacherID) === person; })[0];
-    if (me && d46List_(me.HomeroomGrades).indexOf(D46_ZONE_GRADES[zoneId - 1]) >= 0) {
+    if (me && d46List_(me.HomeroomGrades).indexOf(d46ZoneGrade_(zoneId)) >= 0) {
       return json_({ status: 'error', message: 'เขตนี้เป็นห้องที่ครูเป็นครูประจำชั้น ขอให้ครูท่านอื่นประเมินเพื่อความยุติธรรม' });
     }
   }
@@ -273,14 +324,14 @@ function d46SaveAck_(data, s) {
 
 // แอดมินแก้ตารางรายชื่อ/ครู/วันหยุด ทั้งตาราง
 function d46SaveTable_(data) {
-  const key = ['students', 'teachers', 'holidays'].indexOf(data.table) >= 0 ? data.table : '';
+  const key = ['students', 'teachers', 'holidays', 'zones'].indexOf(data.table) >= 0 ? data.table : '';
   if (!key) return json_({ status: 'error', message: 'ไม่รู้จักตาราง' });
   const rows = Array.isArray(data.rows) ? data.rows.slice(0, 500) : [];
   const def = D46_SHEETS[key];
   const values = rows.map(function (row) {
     return def.head.map(function (h) {
       const v = row && row[h] !== undefined ? row[h] : '';
-      return safeCell_(String(v).slice(0, 120));
+      return safeCell_(String(v).slice(0, key === 'zones' ? 500 : 120));
     });
   });
   return withWriteLock_(function () {
