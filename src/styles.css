@@ -293,3 +293,26 @@ input[type="month"]::-webkit-date-and-time-value {
   text-align: left;
   margin: 0;
 }
+
+/* ภาพพื้นหลังหน้าเข้าสู่ระบบ: จางลงไล่ระดับจากล่างขึ้นบน และขอบซ้าย-ขวานุ่มลง ไม่เห็นเป็นกรอบสี่เหลี่ยม */
+.login-banner-fade {
+  -webkit-mask-image: linear-gradient(to top, transparent 0%, rgba(0, 0, 0, 0.35) 30%, #000 75%),
+    linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to top, transparent 0%, rgba(0, 0, 0, 0.35) 30%, #000 75%),
+    linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  mask-composite: intersect;
+}
+
+/* พื้นหลังหัวการ์ดเข้าสู่ระบบ: ไล่สีเขียวอ่อนด้านบน → ขาวด้านล่าง กลืนกับการ์ด */
+.login-hero {
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(167, 243, 208, 0.75) 0%, rgba(209, 250, 229, 0.45) 45%, rgba(255, 255, 255, 0) 80%),
+    radial-gradient(60% 60% at 15% 20%, rgba(186, 230, 253, 0.55) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(55% 55% at 88% 25%, rgba(254, 240, 138, 0.35) 0%, rgba(255, 255, 255, 0) 70%),
+    linear-gradient(to bottom, #ecfdf5 0%, #ffffff 100%);
+}
+/* ตัวการ์ตูนบนหัวการ์ดเข้าสู่ระบบ: ไม่ใช้เงาฟุ้ง (เงาทำให้เห็นเป็นกรอบสี่เหลี่ยมจาง ๆ) */
+.login-hero .char-bob {
+  filter: none;
+}

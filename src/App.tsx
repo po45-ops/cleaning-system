@@ -1537,16 +1537,15 @@ function LoginScreen({
   return (
     <div className="app-bg min-h-screen flex flex-col justify-center items-center p-4">
       <div className="relative bg-white rounded-[2rem] shadow-[0_24px_48px_-24px_rgba(4,120,87,0.55)] border border-emerald-100 p-5 sm:p-8 w-full max-w-md overflow-hidden">
-        <div className="relative -mx-5 -mt-5 mb-4 h-44 overflow-hidden bg-gradient-to-b from-sky-100 via-emerald-50 to-white sm:-mx-8 sm:-mt-8 sm:h-52">
+        <div className="login-hero relative -mx-5 -mt-5 mb-4 h-44 overflow-hidden sm:-mx-8 sm:-mt-8 sm:h-52">
           <img
             src={`${IMG_BASE}login-banner.webp`}
             alt=""
             aria-hidden="true"
             width={960}
             height={640}
-            className="absolute inset-0 h-full w-full object-cover opacity-30"
+            className="login-banner-fade absolute inset-0 h-full w-full object-cover opacity-25"
           />
-          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white to-transparent" />
           <Char name="students" className="absolute bottom-1 left-1/2 h-40 w-auto -translate-x-1/2 sm:h-48" />
         </div>
         <div className="text-center mb-5 sm:mb-6">
