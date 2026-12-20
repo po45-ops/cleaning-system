@@ -912,8 +912,11 @@ export function AdminData46({ initialTable = "teachers", hideTabs = false }: { i
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [pw, setPw] = useState({ who: "teacher", password: "" });
+  const [openRow, setOpenRow] = useState(-1);
+  const [gradeFilter, setGradeFilter] = useState("");
   useEffect(() => {
     if (data) setRows(toRows(data, table));
+    setOpenRow(-1);
   }, [data, table]);
   if (error) return <p className={card}>โหลดข้อมูลไม่สำเร็จ: {error}</p>;
   if (!data) return <p className={card}>กำลังโหลดข้อมูล...</p>;
@@ -966,32 +969,121 @@ export function AdminData46({ initialTable = "teachers", hideTabs = false }: { i
         </div>
         <p className="mb-2 text-xs text-slate-500">
           {table === "teachers" && "วันเวรพิมพ์ชื่อวัน เช่น จันทร์ หรือ จันทร์,พุธ · บทบาท teacher = ครู, director = ผอ."}
-          {table === "students" && "นักเรียนที่ย้ายออก ให้ใส่ใช้งาน = FALSE แทนการลบ ข้อมูลเก่าจะไม่หาย · เขตคำนวณจากชั้นให้เอง"}
+          {table === "students" && "นักเรียนที่ย้ายออก ให้เอาติ๊ก \"ยังเรียนอยู่\" ออกแทนการลบ ข้อมูลเก่าจะไม่หาย · เขตคำนวณจากชั้นให้เอง · แก้เสร็จแล้วกด บันทึก"}
           {table === "holidays" && "วันหยุดจะไม่ถูกนับว่า \"ไม่ได้ตรวจ\" ในปฏิทินและผลการประเมิน"}
         </p>
-        <div className="space-y-2">
-          {rows.map((r, i) => (
-            <div key={i} className="flex items-start gap-2 rounded-xl border border-slate-200 p-2">
-              <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:grid-cols-6">
-                {cols.map((c) => (
-                  <label key={c.key} className={c.key === "Name" || c.key === "FirstName" || c.key === "LastName" ? "col-span-2 sm:col-span-2" : ""}>
-                    <span className="mb-0.5 block text-xs text-slate-500">{c.label}</span>
-                    <input
-                      value={r[c.key] ?? ""}
-                      onChange={(e) => setCell(i, c.key, e.target.value)}
-                      className="w-full rounded-md border border-slate-200 p-2 text-base"
-                    />
-                  </label>
-                ))}
-              </div>
-              <button type="button" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} className="p-3 text-red-500" aria-label="ลบแถว">
-                <Trash2 className="h-4 w-4" />
+        {table === "students" && (
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {["", ...ZONE_GRADES].map((g) => (
+              <button
+                key={g || "all"}
+                type="button"
+                onClick={() => {
+                  setGradeFilter(g);
+                  setOpenRow(-1);
+                }}
+                className={`rounded-full px-3 py-1 text-xs font-bold ${gradeFilter === g ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"}`}
+              >
+                {g || "ทั้งหมด"} <span className="font-normal opacity-80">{g ? rows.filter((r) => r.Grade === g).length : rows.length}</span>
               </button>
-            </div>
-          ))}
+            ))}
+          </div>
+        )}
+        <p className="mb-1.5 text-xs text-slate-500">แตะที่แถวเพื่อแก้ไข</p>
+        <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
+          {rows.map((r, i) => {
+            if (table === "students" && gradeFilter && r.Grade !== gradeFilter && openRow !== i) return null;
+            const open = openRow === i;
+            const inactive = table === "students" && String(r.Active).toUpperCase() === "FALSE";
+            return (
+              <div key={i} className={open ? "bg-emerald-50/50" : inactive ? "bg-slate-50" : "bg-white"}>
+                <button
+                  type="button"
+                  onClick={() => setOpenRow(open ? -1 : i)}
+                  className="flex min-h-[40px] w-full items-center gap-2 px-2.5 py-1.5 text-left text-sm"
+                >
+                  {table === "students" && (
+                    <>
+                      <span className="w-9 shrink-0 text-xs text-slate-400">{r.StudentID || "-"}</span>
+                      <span className="shrink-0 rounded-md bg-emerald-50 px-1.5 text-xs font-bold text-emerald-700">{r.Grade || "?"}</span>
+                      <span className={`min-w-0 flex-1 truncate ${inactive ? "text-slate-400 line-through" : ""}`}>
+                        {r.Prefix}{r.FirstName} {r.LastName}
+                        {!r.FirstName && !r.LastName && <span className="text-slate-400">(แถวใหม่ แตะเพื่อกรอก)</span>}
+                      </span>
+                      {inactive && <span className="shrink-0 text-[11px] text-slate-500">ย้ายออก</span>}
+                    </>
+                  )}
+                  {table === "teachers" && (
+                    <>
+                      <span className="w-9 shrink-0 text-xs text-slate-400">{r.TeacherID || "-"}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{r.Name || <span className="text-slate-400">(แถวใหม่ แตะเพื่อกรอก)</span>}</span>
+                        <span className="block truncate text-[11px] text-slate-500">
+                          {r.Role === "director" ? "ผู้อำนวยการ" : [r.HomeroomGrades && `ประจำชั้น ${r.HomeroomGrades}`, r.DutyDays && `เวรวัน ${r.DutyDays}`].filter(Boolean).join(" · ") || "ยังไม่มีชั้น/วันเวร"}
+                        </span>
+                      </span>
+                    </>
+                  )}
+                  {table === "holidays" && (
+                    <>
+                      <span className="w-[5.5rem] shrink-0 text-xs text-slate-500">{r.Date || "-"}</span>
+                      <span className="min-w-0 flex-1 truncate">{r.Name || <span className="text-slate-400">(แถวใหม่ แตะเพื่อกรอก)</span>}</span>
+                    </>
+                  )}
+                  <span className="shrink-0 text-xs text-emerald-700">{open ? "ปิด" : "แก้"}</span>
+                </button>
+                {open && (
+                  <div className="flex items-start gap-2 border-t border-emerald-100 p-2.5">
+                    <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:grid-cols-6">
+                      {cols.map((c) =>
+                        c.key === "Active" ? (
+                          <label key={c.key} className="col-span-2 flex items-center gap-2 self-end py-2 text-sm sm:col-span-1">
+                            <input
+                              type="checkbox"
+                              checked={String(r.Active).toUpperCase() !== "FALSE"}
+                              onChange={(e) => setCell(i, "Active", e.target.checked ? "TRUE" : "FALSE")}
+                              className="h-5 w-5 accent-emerald-600"
+                            />
+                            ยังเรียนอยู่
+                          </label>
+                        ) : (
+                          <label key={c.key} className={c.key === "Name" || c.key === "FirstName" || c.key === "LastName" ? "col-span-2 sm:col-span-2" : "min-w-0"}>
+                            <span className="mb-0.5 block text-xs text-slate-500">{c.label}</span>
+                            <input
+                              value={r[c.key] ?? ""}
+                              onChange={(e) => setCell(i, c.key, e.target.value)}
+                              className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-base"
+                            />
+                          </label>
+                        )
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRows((rs) => rs.filter((_, j) => j !== i));
+                        setOpenRow(-1);
+                      }}
+                      className="p-2 text-red-500"
+                      aria-label="ลบแถว"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={() => setRows((r) => [...r, {}])} className={`${btn} bg-slate-100 text-slate-700`}>
+          <button
+            type="button"
+            onClick={() => {
+              setRows((r) => [...r, table === "students" ? { Grade: gradeFilter, Active: "TRUE" } : {}]);
+              setOpenRow(rows.length);
+            }}
+            className={`${btn} bg-slate-100 text-slate-700`}
+          >
             <Plus className="h-4 w-4" /> เพิ่มแถว
           </button>
           <button type="button" disabled={busy} onClick={save} className={`${btn} bg-emerald-600 text-white`}>
