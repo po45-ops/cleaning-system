@@ -5068,12 +5068,12 @@ function ReportView({
       `}</style>
 
       <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-white print:hidden">
-        <div className="relative flex items-center justify-between gap-3 overflow-hidden bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 px-4 py-3.5 text-white md:px-6 md:py-4">
+        <div className="relative flex flex-col gap-2.5 overflow-hidden bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 px-4 py-3.5 text-white min-[480px]:flex-row min-[480px]:items-center min-[480px]:justify-between min-[480px]:gap-3 md:px-6 md:py-4">
           <div className="pointer-events-none absolute -left-6 -top-10 h-24 w-24 rounded-full bg-white/10" />
           <h2 className="flex items-center gap-2 text-base font-bold sm:text-lg md:text-xl">
             <FileText className="hidden h-5 w-5 min-[400px]:block" /> รายงาน
           </h2>
-          <div className="flex items-center gap-1 sm:gap-2">
+          <div className="grid grid-cols-3 gap-1.5 min-[480px]:flex min-[480px]:items-center min-[480px]:gap-1 sm:gap-2">
             {exportMenu && (
               <button
                 type="button"
@@ -5098,7 +5098,7 @@ function ReportView({
                     disabled={Boolean(exporting) || isPrinting}
                     aria-haspopup={multi ? "menu" : undefined}
                     aria-expanded={multi ? exportMenu === kind : undefined}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-[13px] sm:px-3 sm:text-sm font-bold shadow transition hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60 ${
+                    className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[13px] sm:px-3 sm:text-sm font-bold shadow transition hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60 min-[480px]:w-auto ${
                       kind === "word" ? "bg-white text-slate-800" : "bg-slate-900 text-white"
                     }`}
                   >
@@ -5140,7 +5140,7 @@ function ReportView({
             <button
               onClick={() => void printWithImages()}
               disabled={Boolean(exporting) || isPrinting}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white px-2.5 py-2 text-[13px] sm:px-3 sm:text-sm font-bold text-slate-800 shadow transition hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-white px-2.5 py-2 text-[13px] sm:px-3 sm:text-sm font-bold text-slate-800 shadow transition hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60 min-[480px]:w-auto"
               title="เปิดหน้าต่างพิมพ์ของเบราว์เซอร์ ตัวอักษรคมชัด เลือกคัดลอกได้ หรือเลือก 'บันทึกเป็น PDF'"
             >
               {exporting === "print" ? (
@@ -5213,7 +5213,8 @@ function ReportView({
                     if (event.target.value === "__add__") addNextAcademicYear();
                     else setSettings({ ...settings, year: event.target.value });
                   }}
-                  className="w-[4.75rem] min-w-0 rounded-md bg-white/95 py-0.5 pl-1 pr-0.5 text-center text-sm font-extrabold text-emerald-800 outline-none focus:ring-2 focus:ring-emerald-200"
+                  className="w-[4.25rem] min-w-0 appearance-none rounded-md bg-white/95 bg-[length:0.7rem] bg-[right_0.25rem_center] bg-no-repeat py-0.5 pl-1.5 pr-3.5 text-left text-sm font-extrabold text-emerald-800 outline-none focus:ring-2 focus:ring-emerald-200"
+                  style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23047857' stroke-width='1.6'/%3E%3C/svg%3E\")" }}
                 >
                   {academicYearOptions.map((y) => (
                     <option key={y} value={String(y)}>
