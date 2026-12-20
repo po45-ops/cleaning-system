@@ -4986,8 +4986,9 @@ function ReportView({
         }
       `}</style>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm print:hidden">
-        <div className="flex items-center justify-between gap-3 bg-gradient-to-br from-emerald-700 via-emerald-600 to-teal-500 px-4 py-3.5 text-white md:px-6 md:py-4">
+      <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-white print:hidden">
+        <div className="relative flex items-center justify-between gap-3 overflow-hidden bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 px-4 py-3.5 text-white md:px-6 md:py-4">
+          <div className="pointer-events-none absolute -left-6 -top-10 h-24 w-24 rounded-full bg-white/10" />
           <h2 className="flex items-center gap-2 text-base font-bold sm:text-lg md:text-xl">
             <FileText className="hidden h-5 w-5 min-[400px]:block" /> รายงาน
           </h2>
@@ -5084,12 +5085,12 @@ function ReportView({
             </div>
           )}
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <div className="inline-flex w-full rounded-xl bg-slate-100 p-1 sm:w-auto">
+            <div className="inline-flex w-full rounded-2xl border border-emerald-100 bg-emerald-50 p-1 sm:w-auto">
               <button
                 onClick={() => setReportMode("weekly")}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-4 py-2 text-sm font-bold transition-all sm:flex-none ${
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 sm:px-4 py-2 text-sm font-bold transition-all sm:flex-none ${
                   reportMode === "weekly"
-                    ? "bg-white text-emerald-700 shadow-sm"
+                    ? "nav-3d-active text-emerald-800"
                     : "text-slate-500 hover:text-slate-800"
                 }`}
               >
@@ -5097,9 +5098,9 @@ function ReportView({
               </button>
               <button
                 onClick={() => setReportMode("semester")}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-4 py-2 text-sm font-bold transition-all sm:flex-none ${
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 sm:px-4 py-2 text-sm font-bold transition-all sm:flex-none ${
                   reportMode === "semester"
-                    ? "bg-white text-emerald-700 shadow-sm"
+                    ? "nav-3d-active text-emerald-800"
                     : "text-slate-500 hover:text-slate-800"
                 }`}
               >
@@ -5107,23 +5108,23 @@ function ReportView({
               </button>
             </div>
 
-            <div className="inline-flex w-full rounded-xl bg-slate-100 p-1 sm:w-auto">
+            <div className="inline-flex w-full rounded-2xl border border-emerald-100 bg-emerald-50 p-1 sm:w-auto">
               {(["1", "2"] as const).map((term) => (
                 <button
                   key={term}
                   type="button"
                   onClick={() => setSettings({ ...settings, term })}
-                  className={`flex-1 rounded-lg px-2 sm:px-4 py-2 text-sm font-bold transition-all sm:flex-none ${
+                  className={`min-w-0 flex-1 whitespace-nowrap rounded-xl px-1 sm:px-4 py-2 text-xs min-[400px]:text-sm font-bold transition-all sm:flex-none ${
                     settings.term === term
-                      ? "bg-white text-emerald-700 shadow-sm"
+                      ? "nav-3d-active text-emerald-800"
                       : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   ภาคเรียนที่ {term}
                 </button>
               ))}
-              <label className="ml-1 flex flex-1 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-white shadow-sm sm:flex-none">
-                <span className="whitespace-nowrap text-[11px] font-bold opacity-90 sm:text-xs">ปีการศึกษา</span>
+              <label className="btn-3d ml-1 flex shrink-0 items-center gap-1 rounded-xl bg-emerald-600 px-2 py-1.5 text-white sm:px-3">
+                <span className="whitespace-nowrap text-[11px] font-bold opacity-90 sm:text-xs"><span className="sm:hidden">ปี</span><span className="hidden sm:inline">ปีการศึกษา</span></span>
                 <select
                   aria-label="ปีการศึกษา"
                   value={settings.year}
@@ -5131,7 +5132,7 @@ function ReportView({
                     if (event.target.value === "__add__") addNextAcademicYear();
                     else setSettings({ ...settings, year: event.target.value });
                   }}
-                  className="rounded-md bg-white/95 py-0.5 pl-2 pr-1 text-center text-sm font-extrabold text-emerald-800 outline-none focus:ring-2 focus:ring-emerald-200"
+                  className="w-[4.75rem] min-w-0 rounded-md bg-white/95 py-0.5 pl-1 pr-0.5 text-center text-sm font-extrabold text-emerald-800 outline-none focus:ring-2 focus:ring-emerald-200"
                 >
                   {academicYearOptions.map((y) => (
                     <option key={y} value={String(y)}>

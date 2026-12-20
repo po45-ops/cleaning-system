@@ -430,46 +430,71 @@ export function ProjectEvaluation46({ inspections }: { inspections: Inspection46
         <h2 className="mb-1 flex items-center gap-2 pr-20 text-xl font-bold">
           <BarChart3 className="text-emerald-600" /> ผลการประเมินโครงงานคุณธรรม 4+6
         </h2>
-        <p className="mb-3 text-sm text-slate-500">เกณฑ์ผ่านทุกข้อ ร้อยละ {TARGET} ขึ้นไป คำนวณจากข้อมูลในระบบโดยอัตโนมัติ ไม่นับวันหยุดและเสาร์-อาทิตย์</p>
+        <p className="mb-3 pr-20 text-sm text-slate-500">เกณฑ์ผ่านทุกข้อ ร้อยละ {TARGET} ขึ้นไป คำนวณจากข้อมูลในระบบโดยอัตโนมัติ ไม่นับวันหยุดและเสาร์-อาทิตย์</p>
         <div className="flex flex-wrap gap-3 text-sm">
           <label>
             ตั้งแต่{" "}
-            <input id="eval46-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border p-2 text-base" />
+            <input id="eval46-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-xl border border-emerald-200 p-2 text-base" />
           </label>
           <label>
-            ถึง <input id="eval46-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-lg border p-2 text-base" />
+            ถึง <input id="eval46-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-xl border border-emerald-200 p-2 text-base" />
           </label>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3 text-center sm:grid-cols-3">
-          <div className="rounded-xl bg-slate-50 p-3">
-            <div className="text-2xl font-bold">{result.days}</div>
+          <div className="rounded-2xl bg-sky-50 p-3">
+            <div className="text-3xl font-bold text-sky-700">{result.days}</div>
             <div className="text-xs text-slate-500">วันเรียน</div>
           </div>
-          <div className="rounded-xl bg-slate-50 p-3">
-            <div className="text-2xl font-bold">{result.coverage ?? "-"}%</div>
+          <div className="rounded-2xl bg-emerald-50 p-3">
+            <div className="text-3xl font-bold text-emerald-700">{result.coverage ?? "-"}%</div>
             <div className="text-xs text-slate-500">สภาตรวจครอบคลุม</div>
           </div>
-          <div className="col-span-2 rounded-xl bg-slate-50 p-3 sm:col-span-1">
-            <div className="text-2xl font-bold">{base ?? "-"}%</div>
+          <div className="col-span-2 rounded-2xl bg-amber-50 p-3 sm:col-span-1">
+            <div className="text-3xl font-bold text-amber-700">{base ?? "-"}%</div>
             <div className="text-xs text-slate-500">คะแนนเฉลี่ยภาคเรียนที่ 1 (จุดตั้งต้น)</div>
           </div>
         </div>
-      </div>
-      {result.rows.map((r) => (
-        <div key={r.label} className={card}>
-          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <span className="mr-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">โครงงาน{r.project}</span>
-              <span className="font-semibold">{r.label}</span>
-            </div>
-            <span className={`text-xl font-bold ${r.value === null ? "text-slate-400" : r.value >= TARGET ? "text-emerald-600" : "text-amber-600"}`}>
-              {r.value === null ? "ยังไม่มีข้อมูล" : `${r.value}% ${r.value >= TARGET ? "ผ่าน" : "ยังไม่ผ่าน"}`}
-            </span>
-          </div>
-          <Meter value={r.value} />
-          <p className="mt-1 text-xs text-slate-500">{r.detail}</p>
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-3 text-white">
+          <span className="text-sm font-semibold">ผ่านเกณฑ์แล้ว</span>
+          <span className="text-2xl font-bold">
+            {result.rows.filter((r) => r.value !== null && r.value >= TARGET).length}
+            <span className="text-base font-semibold"> / {result.rows.length} ข้อ</span>
+          </span>
         </div>
-      ))}
+      </div>
+      {result.rows.map((r) => {
+        const tone = r.project.includes("นักเรียน")
+          ? { badge: "bg-emerald-100 text-emerald-800", bar: "#34d399" }
+          : r.project.includes("ครู")
+            ? { badge: "bg-blue-100 text-blue-800", bar: "#60a5fa" }
+            : { badge: "bg-orange-100 text-orange-800", bar: "#fb923c" };
+        const pass = r.value !== null && r.value >= TARGET;
+        return (
+          <div key={r.label} className={`${card} border-l-4`} style={{ borderLeftColor: tone.bar }}>
+            <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <span className={`mb-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${tone.badge}`}>โครงงาน{r.project}</span>
+                <p className="font-semibold leading-snug">{r.label}</p>
+              </div>
+              <div className="text-right">
+                <div className={`text-2xl font-bold ${r.value === null ? "text-slate-400" : pass ? "text-emerald-600" : "text-amber-600"}`}>
+                  {r.value === null ? "-" : `${r.value}%`}
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                    r.value === null ? "bg-slate-100 text-slate-500" : pass ? "bg-emerald-500 text-white shadow-[0_2px_0_#047857]" : "bg-amber-400 text-white shadow-[0_2px_0_#b45309]"
+                  }`}
+                >
+                  {pass && <CheckCircle className="h-3.5 w-3.5" />}
+                  {r.value === null ? "ยังไม่มีข้อมูล" : pass ? "ผ่าน" : "ยังไม่ผ่าน"}
+                </span>
+              </div>
+            </div>
+            <Meter value={r.value} />
+            <p className="mt-1.5 text-xs text-slate-500">{r.detail}</p>
+          </div>
+        );
+      })}
     </div>
   );
 }
