@@ -403,7 +403,7 @@ export const computeIndicators = (
 };
 
 const Meter = ({ value }: { value: number | null }) => (
-  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+  <div className="meter-3d h-3 w-full overflow-hidden rounded-full bg-slate-100">
     <div
       className={`h-full rounded-full ${value === null ? "" : value >= TARGET ? "bg-emerald-500" : "bg-amber-400"}`}
       style={{ width: `${Math.min(100, value ?? 0)}%` }}
@@ -513,7 +513,7 @@ export function StaffApp46({
         {data && tab === "home" && (
           <PageHero
             title={user.role === "director" ? "สวัสดีครับ ท่านผู้อำนวยการ" : `สวัสดี ${me?.name || "คุณครู"}`}
-            subtitle={user.role === "director" ? "ดูภาพรวมเวรทำความสะอาดของสัปดาห์นี้" : "ขอบคุณที่ช่วยดูแลน้อง ๆ ทำเวรนะครับ"}
+            subtitle={user.role === "director" ? "ดูภาพรวมเวรของสัปดาห์นี้" : "ขอบคุณที่ช่วยดูแลน้อง ๆ ทำเวรนะครับ"}
             char={user.role === "director" ? "director" : "teacher"}
           />
         )}
@@ -530,9 +530,12 @@ const ZoneTodayGrid = ({ inspections, date }: { inspections: Inspection46[]; dat
   return (
     <div className="grid grid-cols-3 gap-2">
       {ZONE_GRADES.map((g, i) => (
-        <div key={g} className={`rounded-lg border p-2 text-center text-sm ${done.has(i + 1) ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-amber-300 bg-amber-50 text-amber-800"}`}>
-          <div className="font-bold">เขต {i + 1}</div>
-          <div className="text-xs">{g} · {done.has(i + 1) ? "ตรวจแล้ว" : "ยังไม่ตรวจ"}</div>
+        <div key={g} className={`rounded-2xl border p-2 text-center text-sm shadow-[0_3px_0_rgba(15,23,42,0.06)] ${done.has(i + 1) ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
+          <div className="font-bold">เขต {i + 1} <span className="font-normal">({g})</span></div>
+          <div className={`mx-auto mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${done.has(i + 1) ? "bg-emerald-500 text-white" : "bg-white text-amber-700"}`}>
+            {done.has(i + 1) ? <CheckCircle className="h-3.5 w-3.5" /> : null}
+            {done.has(i + 1) ? "ตรวจแล้ว" : "ยังไม่ตรวจ"}
+          </div>
         </div>
       ))}
     </div>
@@ -571,7 +574,7 @@ function TeacherHome({ data, me, inspections }: { data: Data46; me: Teacher46; i
     <>
       <section className={`${card} border-t-4 border-t-blue-500`}>
         <h2 className="mb-2 flex items-center gap-2 text-lg font-bold">
-          <ClipboardCheck className="text-blue-600" /> ครูเวรประจำวัน
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100"><ClipboardCheck className="h-5 w-5 text-blue-600" /></span> ครูเวรประจำวัน
         </h2>
         {onDuty ? (
           <div className="space-y-3">
@@ -592,7 +595,7 @@ function TeacherHome({ data, me, inspections }: { data: Data46; me: Teacher46; i
                   className="w-full rounded-xl border p-3 text-base"
                   rows={2}
                 />
-                <button type="button" disabled={busy} onClick={saveDuty} className={`${btn} w-full bg-blue-600 text-white`}>
+                <button type="button" disabled={busy} onClick={saveDuty} className={`${btn} w-full bg-blue-600 py-4 text-lg text-white`}>
                   <CheckCircle className="h-5 w-5" /> ดูเวรแล้ว
                 </button>
               </>
@@ -634,16 +637,16 @@ function HomeroomCard({ grade, week, data, me, inspections }: { grade: string; w
   return (
     <section className={`${card} border-t-4 border-t-violet-500`}>
       <h2 className="mb-1 flex items-center gap-2 text-lg font-bold">
-        <Users className="text-violet-600" /> ห้อง {grade} (เขต {zone}) สัปดาห์นี้
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100"><Users className="h-5 w-5 text-violet-600" /></span> ห้อง {grade} (เขต {zone}) สัปดาห์นี้
       </h2>
       <p className="mb-3 text-xs text-slate-500">สัปดาห์เริ่ม {thaiDate(week)}</p>
       <div className="mb-3 grid grid-cols-2 gap-3 text-center">
-        <div className="rounded-xl bg-slate-50 p-3">
-          <div className="text-2xl font-bold">{score.percent ?? "-"}%</div>
+        <div className="rounded-2xl bg-violet-50 p-3">
+          <div className="text-3xl font-bold text-violet-700">{score.percent ?? "-"}%</div>
           <div className="text-xs text-slate-500">คะแนนเวร ({score.count} วันที่ตรวจ)</div>
         </div>
-        <div className="rounded-xl bg-slate-50 p-3">
-          <div className="text-2xl font-bold">{attPct ?? "-"}%</div>
+        <div className="rounded-2xl bg-violet-50 p-3">
+          <div className="text-3xl font-bold text-violet-700">{attPct ?? "-"}%</div>
           <div className="text-xs text-slate-500">มาทำเวร ({att.length} วันที่เช็กชื่อ)</div>
         </div>
       </div>
@@ -652,7 +655,7 @@ function HomeroomCard({ grade, week, data, me, inspections }: { grade: string; w
           <CheckCircle className="h-5 w-5" /> รับทราบผลสัปดาห์นี้แล้ว
         </p>
       ) : (
-        <button type="button" disabled={busy} onClick={ack} className={`${btn} w-full bg-violet-600 text-white`}>
+        <button type="button" disabled={busy} onClick={ack} className={`${btn} w-full bg-violet-600 py-4 text-lg text-white`}>
           <UserCheck className="h-5 w-5" /> รับทราบผลห้อง
         </button>
       )}
@@ -686,16 +689,16 @@ function DirectorHome({ data, inspections }: { data: Data46; inspections: Inspec
     <>
       <section className={`${card} border-t-4 border-t-orange-500`}>
         <h2 className="mb-1 flex items-center gap-2 text-lg font-bold">
-          <CalendarDays className="text-orange-600" /> สรุปสัปดาห์นี้
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100"><CalendarDays className="h-5 w-5 text-orange-600" /></span> สรุปสัปดาห์นี้
         </h2>
         <p className="mb-3 text-xs text-slate-500">สัปดาห์เริ่ม {thaiDate(week)}</p>
         <div className="mb-3 grid grid-cols-2 gap-3 text-center">
-          <div className="rounded-xl bg-slate-50 p-3">
-            <div className="text-2xl font-bold">{pct(checked, days.length * 9) ?? "-"}%</div>
+          <div className="rounded-2xl bg-orange-50 p-3">
+            <div className="text-3xl font-bold text-orange-700">{pct(checked, days.length * 9) ?? "-"}%</div>
             <div className="text-xs text-slate-500">สภาตรวจครอบคลุม</div>
           </div>
-          <div className="rounded-xl bg-slate-50 p-3">
-            <div className="text-2xl font-bold">{dutyCount}</div>
+          <div className="rounded-2xl bg-orange-50 p-3">
+            <div className="text-3xl font-bold text-orange-700">{dutyCount}</div>
             <div className="text-xs text-slate-500">ครั้งที่ครูเวรมาดูเวร</div>
           </div>
         </div>
@@ -711,18 +714,20 @@ function DirectorHome({ data, inspections }: { data: Data46; inspections: Inspec
           ))}
         </div>
       </section>
-      <section className={`${card} border-t-4 border-t-amber-400`}>
-        <h2 className="mb-2 flex items-center gap-2 text-lg font-bold">
+      <section className={`${card} relative overflow-hidden border-t-4 border-t-amber-400`}>
+        <Char name="trophy" className="absolute right-1 top-1 h-14 w-auto" />
+        <h2 className="mb-3 flex min-h-[3.25rem] items-center gap-2 pr-16 text-lg font-bold">
           <Star className="text-amber-500" /> เขตใสปิ๊งประจำสัปดาห์
         </h2>
         {top.length ? (
           <ol className="space-y-1">
             {top.map((s, i) => (
-              <li key={s.zone} className="flex justify-between rounded-lg bg-amber-50 p-2 font-semibold">
-                <span>
-                  {i + 1}. เขต {s.zone} ({s.grade})
+              <li key={s.zone} className="flex items-center justify-between gap-2 rounded-2xl bg-amber-50 p-2.5 font-semibold">
+                <span className="flex items-center gap-2">
+                  <span className={`medal flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold text-white ${["bg-amber-400", "bg-slate-400", "bg-orange-400"][i]}`}>{i + 1}</span>
+                  เขต {s.zone} ({s.grade})
                 </span>
-                <span>{s.percent}%</span>
+                <span className="text-lg text-amber-700">{s.percent}%</span>
               </li>
             ))}
           </ol>
@@ -735,7 +740,7 @@ function DirectorHome({ data, inspections }: { data: Data46; inspections: Inspec
           <CheckCircle className="h-5 w-5" /> ผอ. ดูสรุปสัปดาห์นี้แล้ว
         </p>
       ) : (
-        <button type="button" disabled={busy} onClick={ack} className={`${btn} w-full bg-orange-600 text-white`}>
+        <button type="button" disabled={busy} onClick={ack} className={`${btn} w-full bg-orange-600 py-4 text-lg text-white`}>
           <CheckCircle className="h-5 w-5" /> ดูแล้ว
         </button>
       )}
@@ -757,7 +762,7 @@ export function MondayAnnounce46({ inspections }: { inspections: Inspection46[] 
     .slice(0, 3);
   const done = data.duty.some((d) => d.date === today && d.type === "announce");
   return (
-    <div className="mx-auto mb-4 max-w-2xl rounded-xl border border-amber-200 bg-amber-50 p-4">
+    <div className="mx-auto mb-4 max-w-2xl rounded-3xl border border-amber-200 bg-amber-50 p-4 shadow-[0_8px_20px_-14px_rgba(217,119,6,0.6)]">
       <h3 className="mb-2 flex items-center gap-2 font-bold">
         <Megaphone className="h-5 w-5 text-amber-600" /> วันจันทร์: ประกาศเขตใสปิ๊งของสัปดาห์ที่แล้ว
       </h3>

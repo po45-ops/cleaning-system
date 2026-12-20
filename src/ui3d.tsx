@@ -75,7 +75,7 @@ export function PageHero({
   children?: React.ReactNode;
 }) {
   return (
-    <section className="relative mb-4 overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 p-4 pr-24 text-white shadow-[0_14px_28px_-16px_rgba(4,120,87,0.8)] sm:p-5 sm:pr-36">
+    <section className="relative mb-4 flex min-h-[7rem] flex-col justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 p-4 pr-24 text-white shadow-[0_14px_28px_-16px_rgba(4,120,87,0.8)] sm:p-5 sm:pr-36">
       <div className="absolute -left-6 -top-10 h-28 w-28 rounded-full bg-white/10" />
       <div className="absolute bottom-[-30px] right-20 h-20 w-20 rounded-full bg-white/10" />
       <div className="relative flex items-center gap-3">

@@ -1030,8 +1030,8 @@ export default function App() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-slate-100 font-sans text-slate-800">
-        <header className="sticky top-0 z-40 bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 text-white shadow-lg print:hidden">
+      <div className="app-bg min-h-screen font-sans text-slate-800">
+        <header className="header-3d sticky top-0 z-40 text-white print:hidden">
           <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-1.5 shadow-sm sm:h-14 sm:w-14">
@@ -1046,7 +1046,7 @@ export default function App() {
                 )}
               </div>
               <div className="min-w-0">
-                <h1 className="truncate text-base font-black leading-tight sm:text-xl">
+                <h1 className="text-[15px] font-black leading-tight sm:text-xl">
                   ระบบตรวจเวรทำความสะอาด
                 </h1>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2">
@@ -1080,6 +1080,12 @@ export default function App() {
         </header>
 
         <main className="mx-auto max-w-[1500px] px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
+          <section className="relative mb-4 overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 p-4 pr-36 text-white shadow-[0_14px_28px_-16px_rgba(4,120,87,0.8)] sm:p-6 sm:pr-56">
+            <div className="absolute -left-6 -top-10 h-28 w-28 rounded-full bg-white/10" />
+            <p className="relative text-sm text-emerald-50">ไตรธารใสปิ๊ง เวรเช้าไม่เท</p>
+            <p className="relative text-lg font-bold leading-snug sm:text-2xl">วันนี้เขตไหนสะอาดแล้วบ้าง มาดูกัน!</p>
+            <Char name="students" className="absolute bottom-0 right-2 h-[118%] max-h-40 w-auto sm:right-6 sm:max-h-52" />
+          </section>
           <PublicDashboard
             inspections={inspections}
             zones={ZONES}
@@ -2789,7 +2795,7 @@ function TeacherApproval({
         )}
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 opacity-90">
+      <div className="bg-white rounded-3xl border border-emerald-100 p-4 sm:p-6">
         <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
           <CheckCircle className="w-5 h-5 text-emerald-500" />{" "}
           ประวัติการตรวจสอบล่าสุด
@@ -2804,13 +2810,13 @@ function TeacherApproval({
             history.map((item) => (
               <div
                 key={item.id}
-                className="flex justify-between items-center p-3 bg-slate-50 hover:bg-slate-100 transition-colors rounded-lg border border-slate-200 text-sm"
+                className="flex justify-between items-center gap-2 px-3 py-2.5 bg-white hover:bg-emerald-50/50 transition-colors rounded-2xl border border-emerald-100 text-sm"
               >
-                <div>
-                  <span className="font-bold text-slate-800">
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="font-bold text-slate-800 whitespace-nowrap">
                     {ZONES.find((z) => z.id === Number(item.zoneId))?.name}
                   </span>
-                  <span className="text-slate-500 ml-2 whitespace-nowrap">
+                  <span className="truncate text-xs text-slate-500">
                     {formatThaiDateShort(item.date)}
                   </span>
                 </div>
@@ -2819,11 +2825,11 @@ function TeacherApproval({
                     {item.score}/3
                   </span>
                   {item.status === "approved" ? (
-                    <span className="text-green-700 bg-green-100 px-2 py-1 rounded text-xs font-bold border border-green-200 w-16 text-center">
+                    <span className="text-white bg-emerald-500 px-2 py-1 rounded-full text-xs font-bold w-14 text-center shadow-[0_2px_0_#047857]">
                       อนุมัติ
                     </span>
                   ) : (
-                    <span className="text-red-700 bg-red-100 px-2 py-1 rounded text-xs font-bold border border-red-200 w-16 text-center">
+                    <span className="text-white bg-red-500 px-2 py-1 rounded-full text-xs font-bold w-14 text-center shadow-[0_2px_0_#b91c1c]">
                       ปฏิเสธ
                     </span>
                   )}
