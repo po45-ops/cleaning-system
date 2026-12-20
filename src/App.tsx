@@ -715,6 +715,18 @@ export default function App() {
     localStorage.setItem("cleaning_school_logo", schoolLogo);
   }, [schoolLogo]);
 
+  // ตราโรงเรียนเก็บไว้บนเซิร์ฟเวอร์ (ตั้งค่ารายงาน) ดึงมาแสดงทุกเครื่องตั้งแต่เปิดเว็บ
+  // ไม่ต้องรอแอดมินเปิดหน้ารายงานก่อน และไม่ทับรูปที่เพิ่งเปลี่ยนในเครื่องนี้
+  useEffect(() => {
+    fetchReportConfig()
+      .then((remote) => {
+        if (!remote?.logo) return;
+        const localTs = Number(localStorage.getItem("cleaning_report_config_ts") || 0);
+        if (remote.updatedAt >= localTs) setSchoolLogo(remote.logo);
+      })
+      .catch(() => undefined);
+  }, []);
+
   const handleSchoolLogoUpload = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
@@ -722,6 +734,7 @@ export default function App() {
     event.target.value = "";
     if (!file) return;
     try {
+      localStorage.setItem("cleaning_report_config_ts", String(Date.now()));
       setSchoolLogo(await prepareSchoolLogo(file));
     } catch (error) {
       alert(
