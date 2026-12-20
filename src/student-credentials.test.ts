@@ -5,14 +5,13 @@ import {
 } from "./student-credentials";
 
 describe("default student credentials", () => {
-  it("provides one hashed credential for every council account", () => {
+  it("lists every council account without any password data in the code", () => {
     const credentials = getDefaultStudentCredentials();
 
     expect(credentials.map(({ id }) => id)).toEqual(COUNCIL_ACCOUNT_IDS);
-    expect(new Set(credentials.map(({ salt }) => salt)).size).toBe(9);
     credentials.forEach((credential) => {
-      expect(credential.salt).toMatch(/^[a-f0-9]{32}$/);
-      expect(credential.passwordHash).toMatch(/^[a-f0-9]{64}$/);
+      expect(credential.salt).toBe("");
+      expect(credential.passwordHash).toBe("");
       expect(credential).not.toHaveProperty("password");
     });
   });
@@ -22,6 +21,6 @@ describe("default student credentials", () => {
     const second = getDefaultStudentCredentials();
 
     first.splice(0, 1);
-    expect(second).toHaveLength(9);
+    expect(second).toHaveLength(COUNCIL_ACCOUNT_IDS.length);
   });
 });

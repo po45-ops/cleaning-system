@@ -1482,8 +1482,8 @@ function LoginScreen({
           return;
         }
         // 2) เซิร์ฟเวอร์ยังไม่ได้ตั้งรหัสบัญชีนี้ -> ใช้วิธีเดิมในเครื่องชั่วคราว
-        if (!storedStudentCredential) {
-          setError("ไม่พบบัญชีสภานักเรียนนี้ หรือบัญชีถูกปิดใช้งาน");
+        if (!storedStudentCredential || !storedStudentCredential.passwordHash) {
+          setError("ไม่พบบัญชีสภานักเรียนนี้ หรือแอดมินยังไม่ได้ตั้งรหัส");
           return;
         }
         if (await verifyPassword(studentPassword, storedStudentCredential)) {
