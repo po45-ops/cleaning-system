@@ -92,6 +92,7 @@ import {
   prepareReportPdfLink,
   uploadReportPdf,
 } from "./report-pdf-sync";
+import { API_URL, SCHOOL, DIRECTOR_TITLE, IMG_BASE } from "./school-config";
 
 type InspectionStatus = "pending" | "approved" | "rejected";
 
@@ -226,8 +227,7 @@ type WordParagraph = InstanceType<DocxModule["Paragraph"]>;
 type WordTable = InstanceType<DocxModule["Table"]>;
 
 // === URL ฐานข้อมูล Google Sheets ของคุณ ===
-const SCRIPT_URL =
-  "https://script.google.com/macros/s/AKfycbwfmqSlIqJ0-2CoAQ1Uv7nrL47x3zsqToUWP0brNiHBnJGFIvz450w33ANBmltvOjNPTg/exec";
+const SCRIPT_URL = API_URL;
 const DATA_FETCH_TIMEOUT_MS = 15_000;
 const STUDENT_CREDENTIALS_KEY = "cleaning_student_credentials_v3";
 const ADMIN_CREDENTIAL_KEY = "cleaning_admin_credential_v2";
@@ -1063,7 +1063,7 @@ export default function App() {
                 {schoolLogo ? (
                   <img
                     src={schoolLogo}
-                    alt="ตราโรงเรียนไตรธารวิทยา"
+                    alt={`ตรา${SCHOOL.name}`}
                     className="h-full w-full object-contain"
                   />
                 ) : (
@@ -1072,11 +1072,11 @@ export default function App() {
               </div>
               <div className="min-w-0">
                 <h1 className="text-[15px] font-black leading-tight sm:text-xl">
-                  ระบบตรวจเวรทำความสะอาด
+                  {SCHOOL.systemName}
                 </h1>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2">
                   <p className="text-xs text-emerald-50 sm:text-sm">
-                    โรงเรียนไตรธารวิทยา
+                    {SCHOOL.name}
                   </p>
                   <span className="rounded-full border border-white/20 bg-emerald-900/25 px-2 py-0.5 text-[10px] font-bold text-emerald-50">
                     หน้าสาธารณะ
@@ -1107,7 +1107,7 @@ export default function App() {
         <main className="mx-auto max-w-[1500px] px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
           <section className="relative mb-4 flex min-h-[8rem] flex-col justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 p-4 pr-36 text-white shadow-[0_14px_28px_-16px_rgba(4,120,87,0.8)] sm:min-h-[9rem] sm:p-6 sm:pr-56">
             <div className="absolute -left-6 -top-10 h-28 w-28 rounded-full bg-white/10" />
-            <p className="relative text-sm text-emerald-50">ไตรธารใสปิ๊ง เวรเช้าไม่เท</p>
+            <p className="relative text-sm text-emerald-50">{SCHOOL.slogan}</p>
             <p className="relative text-lg font-bold leading-snug sm:text-2xl">วันนี้เขตไหนสะอาดแล้วบ้าง มาดูกัน!</p>
             {/* ตัวการ์ตูนสูงไม่เกินกรอบ ไม่ให้หัวถูกตัดบนจอใหญ่ */}
             <Char name="students" className="absolute bottom-0 right-2 h-[94%] w-auto sm:right-6" />
@@ -1123,7 +1123,7 @@ export default function App() {
         </main>
 
         <footer className="px-4 pb-8 text-center text-xs text-slate-400">
-          ระบบตรวจเวรทำความสะอาด โรงเรียนไตรธารวิทยา
+          {SCHOOL.systemName} {SCHOOL.name}
         </footer>
       </div>
     );
@@ -1172,11 +1172,11 @@ export default function App() {
             </div>
             <div className="min-w-0 pr-14 sm:pr-0 md:shrink-0">
               <h1 className="text-[15px] sm:text-base md:text-base lg:text-xl font-bold md:whitespace-nowrap leading-tight drop-shadow-sm">
-                ระบบตรวจเวรทำความสะอาด
+                {SCHOOL.systemName}
               </h1>
               <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                 <p className="text-emerald-100 text-xs md:text-sm md:whitespace-nowrap">
-                  โรงเรียนไตรธารวิทยา
+                  {SCHOOL.name}
                 </p>
                 <span className="hidden lg:inline-block bg-emerald-800/80 text-emerald-50 text-[10px] px-2 py-0.5 rounded-full border border-emerald-500/50 whitespace-nowrap shadow-sm">
                   {user.role === "admin"
@@ -1656,7 +1656,7 @@ function LoginScreen({
       <div className="relative bg-white rounded-[2rem] shadow-[0_24px_48px_-24px_rgba(4,120,87,0.55)] border border-emerald-100 p-5 sm:p-8 w-full max-w-md overflow-hidden">
         <div className="relative -mx-5 -mt-5 mb-4 h-44 overflow-hidden bg-gradient-to-b from-sky-100 via-emerald-50 to-white sm:-mx-8 sm:-mt-8 sm:h-52">
           <img
-            src={`/cleaning-system/img/login-banner.webp`}
+            src={`${IMG_BASE}login-banner.webp`}
             alt=""
             aria-hidden="true"
             width={960}
@@ -1681,7 +1681,7 @@ function LoginScreen({
           <h1 className="text-2xl font-black leading-tight text-emerald-900 sm:text-3xl">
             ระบบตรวจเวร<br />ทำความสะอาด
           </h1>
-          <p className="text-emerald-700/80">โรงเรียนไตรธารวิทยา</p>
+          <p className="text-emerald-700/80">{SCHOOL.name}</p>
         </div>
 
         <div className="flex bg-emerald-50 border border-emerald-100 p-1 rounded-2xl mb-6">
@@ -2338,11 +2338,11 @@ function InspectionCalendar({
   const selectedDateLabel = new Intl.DateTimeFormat("th-TH", {
     weekday: "long",
     day: "numeric",
-    month: "long",
+    month: "short",
     year: "numeric",
   }).format(selectedDateObject);
   const monthLabel = new Intl.DateTimeFormat("th-TH", {
-    month: "long",
+    month: "short",
     year: "numeric",
   }).format(viewMonth);
 
@@ -2606,12 +2606,12 @@ function InspectionCalendar({
 
           {selectedInfo.isWeekend ? (
             <div className="p-8 text-center text-slate-500">
-              <img src="/cleaning-system/img/empty-weekend.webp" alt="" aria-hidden="true" width={200} height={200} className="w-36 h-36 mx-auto mb-2 object-contain rounded-2xl" />
+              <img src={`${IMG_BASE}empty-weekend.webp`} alt="" aria-hidden="true" width={200} height={200} className="w-36 h-36 mx-auto mb-2 object-contain rounded-2xl" />
               <p className="font-bold">วันเสาร์–อาทิตย์เป็นวันหยุด</p>
             </div>
           ) : selectedInfo.isFuture ? (
             <div className="p-8 text-center text-slate-500">
-              <img src="/cleaning-system/img/empty-future.webp" alt="" aria-hidden="true" width={200} height={200} className="w-36 h-36 mx-auto mb-2 object-contain rounded-2xl" />
+              <img src={`${IMG_BASE}empty-future.webp`} alt="" aria-hidden="true" width={200} height={200} className="w-36 h-36 mx-auto mb-2 object-contain rounded-2xl" />
               <p className="font-bold">ยังไม่ถึงกำหนดตรวจ</p>
             </div>
           ) : (
@@ -2754,7 +2754,7 @@ function TeacherApproval({
         {pending.length === 0 ? (
           <div className="text-center py-8 text-slate-400 bg-slate-50 rounded-lg">
             <img
-              src={`/cleaning-system/img/empty-approvals.webp`}
+              src={`${IMG_BASE}empty-approvals.webp`}
               alt=""
               aria-hidden="true"
               width={240}
@@ -2785,7 +2785,7 @@ function TeacherApproval({
                         {zone.name} ({zone.class})
                       </h3>
                       <p className="text-sm text-slate-500">
-                        วันที่: {formatThaiDateShort(item.date)}
+                        วันที่: {formatThaiDateCompact(item.date)}
                       </p>
                     </div>
                     <div className="flex flex-col items-end gap-2">
@@ -2882,7 +2882,7 @@ function TeacherApproval({
         <div className="space-y-1.5">
           {history.length === 0 ? (
             <div className="text-center py-2">
-              <img src="/cleaning-system/img/empty-history.webp" alt="" aria-hidden="true" width={200} height={200} className="w-28 h-28 mx-auto mb-1 object-contain rounded-2xl" />
+              <img src={`${IMG_BASE}empty-history.webp`} alt="" aria-hidden="true" width={200} height={200} className="w-28 h-28 mx-auto mb-1 object-contain rounded-2xl" />
               <p className="text-sm text-slate-400">ยังไม่มีประวัติ</p>
             </div>
           ) : (
@@ -2899,7 +2899,7 @@ function TeacherApproval({
                     <span className="sm:hidden">
                       {new Date(formatDateKey(item.date) + "T12:00:00").toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" })}
                     </span>
-                    <span className="hidden sm:inline">{formatThaiDateShort(item.date)}</span>
+                    <span className="hidden sm:inline">{formatThaiDateCompact(item.date)}</span>
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -4020,7 +4020,7 @@ function ReportView({
               new TextRun({ text: "ทำความสะอาดเขตพื้นที่รับผิดชอบ", bold: true, font: WORD_FONT, size: 40, break: 1 }),
             ],
           }),
-          wordText(docx, "โรงเรียนไตรธารวิทยา", { bold: true, size: 36, before: 80 }),
+          wordText(docx, SCHOOL.name, { bold: true, size: 36, before: 80 }),
           wordText(
             docx,
             `ประจำสัปดาห์ที่ ${week} (ระหว่างวันที่ ${formatThaiDateShort(
@@ -4032,7 +4032,7 @@ function ReportView({
       } else {
         children.push(
           wordText(docx, "แบบสรุปผลการประเมินรายภาคเรียน", { bold: true, size: 44 }),
-          wordText(docx, "โรงเรียนไตรธารวิทยา", { bold: true, size: 40 }),
+          wordText(docx, SCHOOL.name, { bold: true, size: 40 }),
           wordText(
             docx,
             `ประจำภาคเรียนที่ ${settings.term} ปีการศึกษา ${settings.year}`,
@@ -4146,7 +4146,7 @@ function ReportView({
             { width: third, children: createWordSignature(docx, settings.teacher, "ครูกิจการและพัฒนานักเรียน") },
             {
               width: WORD_CONTENT_WIDTH - third * 2,
-              children: createWordSignature(docx, settings.director, "ผู้อำนวยการโรงเรียนไตรธารวิทยา", true),
+              children: createWordSignature(docx, settings.director, DIRECTOR_TITLE, true),
             },
           ])
         );
@@ -5352,7 +5352,7 @@ function ReportView({
                     ทำความสะอาดเขตพื้นที่รับผิดชอบ
                   </h1>
                   <h2 className="text-[20pt] font-bold mt-1">
-                    โรงเรียนไตรธารวิทยา
+                    {SCHOOL.name}
                   </h2>
                   {/* 🚀 เปลี่ยนรูปแบบวันที่ให้ตรงเป๊ะ: ประจำสัปดาห์ที่ X (ระหว่างวันที่ ...) */}
                   <p className="mt-2 text-[16pt] font-semibold py-1">
@@ -5367,7 +5367,7 @@ function ReportView({
                     แบบสรุปผลการประเมินรายภาคเรียน
                   </h1>
                   <h2 className="text-[18pt] font-bold leading-tight">
-                    โรงเรียนไตรธารวิทยา
+                    {SCHOOL.name}
                   </h2>
                   <p className="mt-1 text-[16pt]">
                     ประจำภาคเรียนที่ {settings.term} ปีการศึกษา {settings.year}
@@ -5551,7 +5551,7 @@ function ReportView({
                       )
                     </div>
                     <div className="text-[16pt] font-bold mt-1">
-                      ผู้อำนวยการโรงเรียนไตรธารวิทยา
+                      {DIRECTOR_TITLE}
                     </div>
                   </div>
                 </div>

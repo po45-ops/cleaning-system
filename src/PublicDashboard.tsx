@@ -243,7 +243,7 @@ export default function PublicDashboard({
 
   const todayLabel = new Intl.DateTimeFormat("th-TH", {
     day: "numeric",
-    month: "long",
+    month: "short",
     year: "numeric",
   }).format(today);
 

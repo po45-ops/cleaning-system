@@ -3,6 +3,7 @@
  * ภาพตัวการ์ตูนสร้างจาก ChatGPT แบบพื้นหลังโปร่งใส เก็บไว้ที่ public/img/char-*.webp
  */
 import React from "react";
+import { IMG_BASE } from "./school-config";
 
 export type CharName =
   | "students"
@@ -12,7 +13,7 @@ export type CharName =
   | "trophy"
   | "tools";
 
-const BASE = "/cleaning-system/img/";
+const BASE = IMG_BASE;
 
 export function Char({
   name,

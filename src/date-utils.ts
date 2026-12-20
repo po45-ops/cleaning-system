@@ -43,3 +43,24 @@ export const formatDateKey = (value: string | Date): string => {
 
 export const getLocalWeekday = (value: string | Date): number =>
   parseLocalDate(value).getDay();
+
+/** ชื่อเดือนแบบย่อ ใช้ในหน้าจอ (เกียรติบัตร/รายงานทางการยังใช้ชื่อเต็ม) */
+export const TH_MONTH_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+
+/** 20 ธ.ค. 69 */
+export const thaiShortDate = (value: string | Date): string => {
+  const d = parseLocalDate(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return `${d.getDate()} ${TH_MONTH_SHORT[d.getMonth()]} ${String(d.getFullYear() + 543).slice(-2)}`;
+};
+
+/** 14–18 ธ.ค. 69 หรือ 30 พ.ย. – 4 ธ.ค. 69 */
+export const thaiShortRange = (start: string | Date, end: string | Date): string => {
+  const a = parseLocalDate(start);
+  const b = parseLocalDate(end);
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return `${start} – ${end}`;
+  const yy = String(b.getFullYear() + 543).slice(-2);
+  if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear())
+    return `${a.getDate()}–${b.getDate()} ${TH_MONTH_SHORT[b.getMonth()]} ${yy}`;
+  return `${a.getDate()} ${TH_MONTH_SHORT[a.getMonth()]} – ${b.getDate()} ${TH_MONTH_SHORT[b.getMonth()]} ${yy}`;
+};

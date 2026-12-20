@@ -14,6 +14,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { API_URL } from "./school-config";
 
 type AuthUser = {
   id?: string;
@@ -58,9 +59,9 @@ type SyncNotice = {
 
 const STORAGE_KEY = "cleaning_council_schedule_v1";
 const AUTH_KEY = "cleaning_auth_user";
-const SCHEDULE_API_URL =
-  "https://script.google.com/macros/s/AKfycbwfmqSlIqJ0-2CoAQ1Uv7nrL47x3zsqToUWP0brNiHBnJGFIvz450w33ANBmltvOjNPTg/exec";
+const SCHEDULE_API_URL = API_URL;
 
+const MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const MONTHS = [
   "มกราคม",
   "กุมภาพันธ์",
@@ -166,7 +167,16 @@ const parseDateKey = (value: string): Date => {
 
 export const formatThaiDate = (value: string): string => {
   const date = parseDateKey(value);
-  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear() + 543}`;
+  return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${String(date.getFullYear() + 543).slice(-2)}`;
+};
+
+export const formatThaiRange = (start: string, end: string): string => {
+  const a = parseDateKey(start);
+  const b = parseDateKey(end);
+  const yy = String(b.getFullYear() + 543).slice(-2);
+  return a.getMonth() === b.getMonth()
+    ? `${a.getDate()}–${b.getDate()} ${MONTHS_SHORT[b.getMonth()]} ${yy}`
+    : `${a.getDate()} ${MONTHS_SHORT[a.getMonth()]} – ${b.getDate()} ${MONTHS_SHORT[b.getMonth()]} ${yy}`;
 };
 
 export const scheduleKey = (year: number, month: number): string =>
@@ -846,9 +856,9 @@ export default function CouncilScheduleWidget(): React.ReactElement | null {
                     >
                       <ChevronLeft className="h-5 w-5" />
                     </button>
-                    <div className="min-w-[230px] text-center">
+                    <div className="min-w-0 flex-1 text-center sm:min-w-[230px] sm:flex-none">
                       <div className="text-xl font-black text-slate-900">
-                        {MONTHS[selectedMonth]} {selectedYear + 543}
+                        {MONTHS_SHORT[selectedMonth]} {selectedYear + 543}
                       </div>
                       <div className="mt-0.5 text-xs text-slate-500">
                         {schedule.weeks.length} รอบตรวจประจำเดือน
@@ -964,7 +974,7 @@ export default function CouncilScheduleWidget(): React.ReactElement | null {
                       {currentWeek ? (
                         <>
                           <div className="text-xs font-bold text-slate-500">
-                            {currentWeek.label} · {formatThaiDate(currentWeek.start)} – {formatThaiDate(currentWeek.end)}
+                            {currentWeek.label} · {formatThaiRange(currentWeek.start, currentWeek.end)}
                           </div>
                           <div className="mt-1 text-lg font-black text-indigo-700">
                             ตรวจ {zoneLabel(currentAssignment)}
@@ -1107,7 +1117,7 @@ export default function CouncilScheduleWidget(): React.ReactElement | null {
                   {schedule.weeks[weekIdx] && (
                     <>
                       <p className="px-4 pb-2 pt-1 text-xs font-semibold text-slate-500">
-                        {formatThaiDate(schedule.weeks[weekIdx].start)} – {formatThaiDate(schedule.weeks[weekIdx].end)}
+                        {formatThaiRange(schedule.weeks[weekIdx].start, schedule.weeks[weekIdx].end)}
                       </p>
                       <div className="space-y-2 px-3 pb-3">
                         {[...schedule.groups]
@@ -1185,8 +1195,7 @@ export default function CouncilScheduleWidget(): React.ReactElement | null {
                           <th key={week.id} className="min-w-[155px] border-b border-r px-3 py-3 text-center font-black">
                             <div>{week.label}</div>
                             <div className="mt-1 text-[11px] font-semibold text-slate-500">
-                              {formatThaiDate(week.start)}
-                              <br />– {formatThaiDate(week.end)}
+                              {formatThaiRange(week.start, week.end)}
                             </div>
                           </th>
                         ))}

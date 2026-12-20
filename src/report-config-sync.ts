@@ -1,6 +1,6 @@
+import { API_URL as SCHOOL_API_URL } from "./school-config";
 /** ซิงก์ตั้งค่ารายงาน (ชื่อผู้ลงนาม ภาคเรียน ตราโรงเรียน) ไปเก็บกลางบน Apps Script */
-const API_URL =
-  "https://script.google.com/macros/s/AKfycbwfmqSlIqJ0-2CoAQ1Uv7nrL47x3zsqToUWP0brNiHBnJGFIvz450w33ANBmltvOjNPTg/exec";
+const API_URL = SCHOOL_API_URL;
 
 export type ReportConfigPayload = {
   settings: Record<string, string>;

@@ -12,6 +12,8 @@ import {
   CheckCircle,
   ClipboardCheck,
   Database,
+  Eye,
+  EyeOff,
   LogOut,
   Megaphone,
   Plus,
@@ -21,14 +23,14 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
-import { formatDateKey, parseLocalDate } from "./date-utils";
+import { formatDateKey, parseLocalDate, thaiShortDate } from "./date-utils";
 import { CardHead } from "./ui3d";
 import type { TeacherScore46 } from "./monthly46";
 import TeacherScorePanel from "./TeacherScore46";
 import MonthlyScore46 from "./MonthlyScore46";
+import { API_URL as SCHOOL_API_URL } from "./school-config";
 
-export const API_URL =
-  "https://script.google.com/macros/s/AKfycbwfmqSlIqJ0-2CoAQ1Uv7nrL47x3zsqToUWP0brNiHBnJGFIvz450w33ANBmltvOjNPTg/exec";
+export const API_URL = SCHOOL_API_URL;
 const SESSION_KEY = "cleaning_server_session";
 const TEACHER_PICK_KEY = "duty46_teacher_id";
 
@@ -199,6 +201,7 @@ export function StaffLoginForm({ onLogin }: { onLogin: (u: { role: "teacher" | "
     }
   });
   const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -249,14 +252,25 @@ export function StaffLoginForm({ onLogin }: { onLogin: (u: { role: "teacher" | "
       )}
       <label className="block">
         <span className="mb-1 block text-sm font-semibold">{who === "teacher" ? "รหัสผ่านสำหรับครู" : "รหัสผ่าน ผอ."}</span>
-        <input
-          id="duty46-password"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="w-full rounded-xl border border-slate-300 p-3 text-base"
-        />
+        <div className="relative">
+          <input
+            id="duty46-password"
+            type={showPw ? "text" : "password"}
+            autoComplete="current-password"
+            placeholder="กรอกรหัสผ่าน"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="w-full rounded-xl border border-slate-300 p-3 pr-11 text-base"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPw((v) => !v)}
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-400"
+            aria-label={showPw ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+          >
+            {showPw ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+          </button>
+        </div>
       </label>
       {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       <button type="submit" disabled={busy} className={`${btn} w-full bg-emerald-600 text-white hover:bg-emerald-700`}>
@@ -968,7 +982,7 @@ export function AdminData46({ initialTable = "teachers", hideTabs = false }: { i
           ))}
         </div>
         <p className="mb-2 text-xs text-slate-500">
-          {table === "teachers" && "วันเวรพิมพ์ชื่อวัน เช่น จันทร์ หรือ จันทร์,พุธ · บทบาท teacher = ครู, director = ผอ."}
+          {table === "teachers" && "วันเวรพิมพ์ชื่อวัน เช่น จันทร์ หรือ จันทร์,พุธ"}
           {table === "students" && "นักเรียนที่ย้ายออก ให้เอาติ๊ก \"ยังเรียนอยู่\" ออกแทนการลบ ข้อมูลเก่าจะไม่หาย · เขตคำนวณจากชั้นให้เอง · แก้เสร็จแล้วกด บันทึก"}
           {table === "holidays" && "วันหยุดจะไม่ถูกนับว่า \"ไม่ได้ตรวจ\" ในปฏิทินและผลการประเมิน"}
         </p>
@@ -1026,7 +1040,7 @@ export function AdminData46({ initialTable = "teachers", hideTabs = false }: { i
                   )}
                   {table === "holidays" && (
                     <>
-                      <span className="w-[5.5rem] shrink-0 text-xs text-slate-500">{r.Date || "-"}</span>
+                      <span className="w-[5.5rem] shrink-0 text-xs text-slate-500">{r.Date ? thaiShortDate(String(r.Date)) : "-"}</span>
                       <span className="min-w-0 flex-1 truncate">{r.Name || <span className="text-slate-400">(แถวใหม่ แตะเพื่อกรอก)</span>}</span>
                     </>
                   )}
@@ -1045,6 +1059,18 @@ export function AdminData46({ initialTable = "teachers", hideTabs = false }: { i
                               className="h-5 w-5 accent-emerald-600"
                             />
                             ยังเรียนอยู่
+                          </label>
+                        ) : c.key === "Role" ? (
+                          <label key={c.key} className="min-w-0">
+                            <span className="mb-0.5 block text-xs text-slate-500">{c.label}</span>
+                            <select
+                              value={r.Role === "director" ? "director" : "teacher"}
+                              onChange={(e) => setCell(i, "Role", e.target.value)}
+                              className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-base"
+                            >
+                              <option value="teacher">ครู</option>
+                              <option value="director">ผู้อำนวยการ</option>
+                            </select>
                           </label>
                         ) : (
                           <label key={c.key} className={c.key === "Name" || c.key === "FirstName" || c.key === "LastName" ? "col-span-2 sm:col-span-2" : "min-w-0"}>
@@ -1079,7 +1105,7 @@ export function AdminData46({ initialTable = "teachers", hideTabs = false }: { i
           <button
             type="button"
             onClick={() => {
-              setRows((r) => [...r, table === "students" ? { Grade: gradeFilter, Active: "TRUE" } : {}]);
+              setRows((r) => [...r, table === "students" ? { Grade: gradeFilter, Active: "TRUE" } : table === "teachers" ? { Role: "teacher" } : {}]);
               setOpenRow(rows.length);
             }}
             className={`${btn} bg-slate-100 text-slate-700`}

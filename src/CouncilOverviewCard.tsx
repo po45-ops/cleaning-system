@@ -247,9 +247,6 @@ export default function CouncilOverviewCard({
       {schedule && week && (
         <>
           <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-bold">
-            <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-slate-700">
-              {week.label} · {formatThaiDate(week.start)} – {formatThaiDate(week.end)}
-            </span>
             <span
               className={`rounded-lg px-3 py-1.5 ${
                 doneCount === rows.length
@@ -304,8 +301,7 @@ export default function CouncilOverviewCard({
             ))}
           </div>
           <p className="mt-3 text-xs font-semibold text-slate-400">
-            หมายเหตุ: ระบบไม่ได้บันทึกว่าใครกรอกผล จึงดูจากเขตที่แต่ละกลุ่มได้รับจัดเวร
-            ถ้าเขตนั้นมีผลตรวจในสัปดาห์เดียวกัน ถือว่ากลุ่มนั้นตรวจแล้ว
+            "ตรวจแล้ว" = เขตที่กลุ่มได้รับจัดเวร มีผลตรวจในสัปดาห์นั้น
           </p>
         </>
       )}

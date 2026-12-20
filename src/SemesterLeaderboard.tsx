@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { CalendarDays, RefreshCw, Trophy, X } from "lucide-react";
 
 import { formatDateKey, parseLocalDate } from "./date-utils";
+import { API_URL } from "./school-config";
 
 type Inspection = {
   id: string | number;
@@ -34,8 +35,7 @@ type ScoreRow = {
   average: number | null;
 };
 
-const SCRIPT_URL =
-  "https://script.google.com/macros/s/AKfycbwfmqSlIqJ0-2CoAQ1Uv7nrL47x3zsqToUWP0brNiHBnJGFIvz450w33ANBmltvOjNPTg/exec";
+const SCRIPT_URL = API_URL;
 const LOAD_TIMEOUT_MS = 15_000;
 
 const ZONES = [

@@ -1,4 +1,8 @@
-export const SYSTEM_SITE_URL = "https://po45-ops.github.io/cleaning-system/";
+// ลิงก์เว็บของระบบ (ใช้ทำ QR ในรายงาน) — คิดจากที่อยู่เว็บที่เปิดอยู่ จึงใช้ได้ทุกโรงเรียน
+export const SYSTEM_SITE_URL =
+  typeof window !== "undefined" && window.location?.origin?.startsWith("http")
+    ? `${window.location.origin}${(import.meta as unknown as { env?: Record<string, string | undefined> }).env?.BASE_URL ?? "/cleaning-system/"}`
+    : "https://po45-ops.github.io/cleaning-system/";
 
 export type FeaturedCandidate = { zone: number; score: number; date: string };
 

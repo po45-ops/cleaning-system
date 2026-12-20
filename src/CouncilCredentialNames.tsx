@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { getServerToken } from "./server-auth";
 import { DEFAULT_COUNCIL_MEMBERS } from "./council-roster";
+import { API_URL } from "./school-config";
 
 type CouncilAccountOwner = {
   accountId: string;
@@ -66,8 +67,7 @@ export const readGroupMembers = (accountId: string): string[] => {
   return [];
 };
 
-const DATA_API_URL =
-  "https://script.google.com/macros/s/AKfycbwfmqSlIqJ0-2CoAQ1Uv7nrL47x3zsqToUWP0brNiHBnJGFIvz450w33ANBmltvOjNPTg/exec";
+const DATA_API_URL = API_URL;
 const REVEAL_SECONDS = 30;
 
 // รหัสที่แอดมินกด "แสดงรหัส" เก็บในหน่วยความจำชั่วคราวเท่านั้น ไม่เขียนลง localStorage

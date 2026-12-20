@@ -42,6 +42,12 @@ export const prevMonth = (month: string) => {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 };
 export const monthOf = (dateKey: string) => dateKey.slice(0, 7);
+/** ธ.ค. 2569 (ใช้ในหน้าจอ) */
+export const thaiMonthShort = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return `${["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."][m - 1]} ${y + 543}`;
+};
+
 export const thaiMonth = (month: string) => {
   const d = parseLocalDate(`${month}-01`);
   return `${d.toLocaleDateString("th-TH", { month: "long" })} ${d.getFullYear() + 543}`;

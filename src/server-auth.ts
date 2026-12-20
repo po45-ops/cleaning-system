@@ -1,3 +1,4 @@
+import { API_URL } from "./school-config";
 /**
  * Server-side login for the Apps Script data API.
  *
@@ -8,7 +9,7 @@
  *   allowed; hiding buttons in the UI is never treated as authorization.
  */
 
-const DATA_API_MARKER = "script.google.com/macros/s/AKfycbwfmqSlIqJ0-2CoAQ1Uv7nrL47x3zsqToUWP0brNiHBnJGFIvz450w33ANBmltvOjNPTg";
+const DATA_API_MARKER = API_URL.replace(/^https:\/\//, "").replace(/\/exec$/, "");
 const DATA_API_URL = `https://${DATA_API_MARKER}/exec`;
 const SESSION_KEY = "cleaning_server_session";
 export const AUTH_EXPIRED_EVENT = "cleaning-auth-expired";

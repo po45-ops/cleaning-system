@@ -10,10 +10,10 @@ import {
   computeMonthly,
   minDaysFor,
   monthlyAwards,
+  thaiMonthShort,
   monthOf,
   monthRange,
   prevMonth,
-  thaiMonth,
   WEIGHTS,
   type MonthRow,
 } from "./monthly46";
@@ -84,7 +84,7 @@ export default function MonthlyScore46({ inspections, adminScoring = false }: { 
           >
             {recentMonths().map((m) => (
               <option key={m} value={m}>
-                {thaiMonth(m)}
+                {thaiMonthShort(m)}
               </option>
             ))}
           </select>
@@ -103,8 +103,7 @@ export default function MonthlyScore46({ inspections, adminScoring = false }: { 
         <p className="mb-3 flex gap-1.5 rounded-xl bg-slate-50 p-2.5 text-xs leading-relaxed text-slate-600">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
-            ใช้เฉพาะผลตรวจที่ครูอนุมัติแล้ว · เขตที่ยังไม่มีคะแนนครูหรือการเช็กชื่อ ระบบจะเกลี่ยน้ำหนักจากส่วนที่มีให้ ไม่เสียคะแนน ·
-            ต้องมีผลตรวจอย่างน้อย {result.minDays} วัน (จาก {result.days} วันเรียน) จึงมีสิทธิ์ได้รางวัล
+            นับเฉพาะผลที่อนุมัติแล้ว · ส่วนที่ยังไม่มีข้อมูลไม่ทำให้เสียคะแนน · มีสิทธิ์ได้รางวัลเมื่อตรวจครบ {result.minDays} วันขึ้นไป (เดือนนี้มี {result.days} วันเรียน)
             {result.ongoing && <b className="text-amber-700"> · เดือนนี้ยังไม่จบ คะแนนยังเปลี่ยนได้</b>}
           </span>
         </p>
@@ -150,20 +149,26 @@ export default function MonthlyScore46({ inspections, adminScoring = false }: { 
 
       <section className={card}>
         <h3 className="mb-2 flex items-center gap-2 font-bold">
-          <Trophy className="h-5 w-5 text-amber-500" /> ผู้ได้รับเกียรติบัตรเดือน{thaiMonth(month)}
+          <Trophy className="h-5 w-5 text-amber-500" /> ผู้ได้รับเกียรติบัตร {thaiMonthShort(month)}
         </h3>
         {result.awards.top.length === 0 ? (
           <p className="text-sm text-slate-500">ยังไม่มีเขตที่ผ่านเกณฑ์ในเดือนนี้</p>
         ) : (
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-1.5 text-sm">
             {result.awards.top.map((t) => (
-              <li key={t.row.zone} className="flex items-start gap-1.5">
-                <Award className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" /> ดูแลเขตพื้นที่รับผิดชอบดีเยี่ยม อันดับที่ {t.rank}: <b>{t.row.grade}</b> (รวม {t.row.total})
+              <li key={t.row.zone} className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2">
+                <Award className="h-4 w-4 shrink-0 text-amber-500" />
+                <span className="shrink-0 font-bold text-amber-800">อันดับ {t.rank}</span>
+                <b className="min-w-0 flex-1 truncate">{t.row.grade}</b>
+                <span className="shrink-0 text-slate-600">{t.row.total} คะแนน</span>
               </li>
             ))}
             {result.awards.improved.map((i) => (
-              <li key={`i${i.row.zone}`} className="flex items-start gap-1.5">
-                <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" /> พัฒนาการดูแลเขตพื้นที่ดีเด่น: <b>{i.row.grade}</b> (จาก {i.before} เป็น {i.row.total})
+              <li key={`i${i.row.zone}`} className="flex items-center gap-2 rounded-xl bg-sky-50 px-3 py-2">
+                <TrendingUp className="h-4 w-4 shrink-0 text-sky-600" />
+                <span className="shrink-0 font-bold text-sky-800">พัฒนาการดีเด่น</span>
+                <b className="min-w-0 flex-1 truncate">{i.row.grade}</b>
+                <span className="shrink-0 text-slate-600">{i.before} → {i.row.total}</span>
               </li>
             ))}
           </ul>

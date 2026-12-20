@@ -9,10 +9,11 @@
 import React, { useEffect, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Award, Eye, Printer, RefreshCw, X } from "lucide-react";
-import { parseLocalDate } from "./date-utils";
+import { parseLocalDate, thaiShortDate } from "./date-utils";
+import { DIRECTOR_TITLE, IMG_BASE, SCHOOL } from "./school-config";
 import { pct, todayKey, ZONE_GRADES } from "./Duty46";
 import { defaultAwardMonth, recentMonths, useMonthlyResult } from "./MonthlyScore46";
-import { monthlyAwards, monthRange, thaiMonth } from "./monthly46";
+import { monthlyAwards, monthRange, thaiMonth, thaiMonthShort } from "./monthly46";
 import type { Data46, Student46 } from "./Duty46";
 import { readGroupMembers } from "./CouncilCredentialNames";
 import { computeCouncilActivity, loadSchedule, monthsBetween } from "./CouncilActivity46";
@@ -35,7 +36,7 @@ type Cert = {
   warn?: string;
 };
 
-const FRAME = "/cleaning-system/img/cert-frame-v2.webp";
+const FRAME = `${IMG_BASE}cert-frame-v2.webp`;
 
 // ชื่อชั้นแบบเต็ม (ทางการ) เช่น ม.2 -> มัธยมศึกษาปีที่ 2
 const fullGrade = (g: string) =>
@@ -81,7 +82,7 @@ function Ribbon({ text }: { text: string }) {
     </div>
   );
 }
-const PROJECT = "โครงงานคุณธรรม 4+6 \u201Cไตรธารใสปิ๊ง เวรเช้าไม่เท\u201D";
+const PROJECT = SCHOOL.project;
 const PREFS_KEY = "cert46_prefs";
 
 const thaiLongDate = (key: string) => {
@@ -166,7 +167,7 @@ function CertCard({
       {!weekly && no && <div className="cert46-no">ที่ {no}</div>}
       <div className="cert46-body">
         {logo && <img src={logo} alt="" className="cert46-logo" />}
-        <div className="cert46-school">โรงเรียนไตรธารวิทยา</div>
+        <div className="cert46-school">{SCHOOL.name}</div>
         <div className="cert46-line">{weekly ? "ขอชื่นชม" : "ขอมอบเกียรติบัตรฉบับนี้ให้ไว้เพื่อแสดงว่า"}</div>
         <div className="cert46-name">{c.recipient}</div>
         {c.members && <div className="cert46-members">{c.members}</div>}
@@ -182,7 +183,7 @@ function CertCard({
           <div className="cert46-signs cert46-signs-one">
             <div>
               <div className="cert46-signline" />
-              <div className="cert46-from">สภานักเรียนโรงเรียนไตรธารวิทยา</div>
+              <div className="cert46-from">สภานักเรียน{SCHOOL.name}</div>
             </div>
           </div>
         ) : (
@@ -196,7 +197,7 @@ function CertCard({
               {/* แบบเดียวกับรายงาน: ผู้มียศ เช่น ว่าที่ ร.ท. เขียนยศแทนคำว่า "ลงชื่อ" แล้ววงเล็บเฉพาะชื่อ */}
               <div className="cert46-signdots">{splitRank(director).rank || "ลงชื่อ"} ........................................</div>
               <div>( {splitRank(director).name || "........................................"} )</div>
-              <div className="cert46-signrole">ผู้อำนวยการโรงเรียนไตรธารวิทยา</div>
+              <div className="cert46-signrole">{DIRECTOR_TITLE}</div>
             </div>
           </div>
         )}
@@ -306,7 +307,7 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
   const today = todayKey();
   const [month, setMonth] = useState(defaultAwardMonth);
   const { data, error, result } = useMonthlyResult(month, inspections);
-  const [from, setFrom] = useState(prefs.from || "2026-11-02");
+  const [from, setFrom] = useState(prefs.from || SCHOOL.termStart);
   const [to, setTo] = useState(today);
   const [date, setDate] = useState(today);
   const [startNo, setStartNo] = useState<number>(prefs.startNo || 1);
@@ -413,7 +414,7 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
               <input className={input} value={c.recipient} onChange={(e) => set(i, { recipient: e.target.value, warn: undefined })} aria-label="ชื่อผู้ได้รับ" />
               {c.members !== undefined && <input className={input} value={c.members} onChange={(e) => set(i, { members: e.target.value })} aria-label="บรรทัดใต้ชื่อ" />}
               {c.warn && <p className="rounded-lg bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">โปรดตรวจ: {c.warn}</p>}
-              <p className="text-xs text-slate-500">{c.detail} · {c.period}</p>
+              <p className="text-xs text-slate-500">{c.detail}</p>
             </div>
           </div>
         </div>
@@ -475,13 +476,13 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
       <div className={card}>
         <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-lg font-bold">1. เกียรติบัตรเขตพื้นที่รับผิดชอบ (ประจำเดือน)</h3>
+            <h3 className="text-lg font-bold">1. เกียรติบัตรเขตพื้นที่รับผิดชอบ</h3>
             <p className="text-xs text-slate-500">มอบสัปดาห์แรกของเดือน · ดูแลเขตพื้นที่รับผิดชอบดีเยี่ยม อันดับ 1-3 · พัฒนาการดูแลเขตพื้นที่ดีเด่น 1 ห้อง · ห้องละ 1 ใบ</p>
           </div>
           <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="เลือกเดือน" className="rounded-xl border border-emerald-200 bg-white p-2 text-sm font-semibold">
             {recentMonths().map((m) => (
               <option key={m} value={m}>
-                {thaiMonth(m)}
+                {thaiMonthShort(m)}
               </option>
             ))}
           </select>
@@ -493,7 +494,7 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
 
       <div className={card}>
         <div className="mb-3">
-          <h3 className="text-lg font-bold">2. เกียรติบัตรสภานักเรียนตรวจเวรดีเด่น (ประจำเดือน{thaiMonth(month)})</h3>
+          <h3 className="text-lg font-bold">2. เกียรติบัตรสภานักเรียน · {thaiMonthShort(month)}</h3>
           <p className="text-xs text-slate-500">ไม่เกิน 3 กลุ่ม · ตรวจเขตของกลุ่มตัวเองร้อยละ 80 ขึ้นไป · ออกใบให้สมาชิกรายคน · เปลี่ยนเดือนได้ที่หัวข้อ 1</p>
         </div>
         {renderList(council, "ยังไม่มีกลุ่มที่ผ่านเกณฑ์ในเดือนนี้ (ดูสถานะแต่ละกลุ่มด้านล่าง)")}
@@ -518,10 +519,10 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
           };
           return (
             <div className="mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3">
-              <h4 className="font-bold text-indigo-900">สภานักเรียนตรวจเวรดีเด่น · สถานะเดือน{thaiMonth(month)}</h4>
+              <h4 className="font-bold text-indigo-900">สภานักเรียนตรวจเวรดีเด่น · สถานะ {thaiMonthShort(month)}</h4>
               <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
                 นับเฉพาะวันที่ตรวจเขตของกลุ่มตัวเอง และผลที่ครูอนุมัติแล้ว · ได้รางวัลเมื่อตรวจเองร้อยละ 80 ขึ้นไป (อย่างน้อย 3 วัน) และอยู่ใน 3 อันดับแรก ·
-                ระบบเริ่มเก็บชื่อผู้ส่งผลตั้งแต่ {thaiLongDate(councilStatus.logStart)} · เดือนนี้นับได้ {councilStatus.days} วันเรียน
+                ระบบเริ่มเก็บชื่อผู้ส่งผลตั้งแต่ {thaiShortDate(councilStatus.logStart)} · เดือนนี้นับได้ {councilStatus.days} วันเรียน
               </p>
               {councilStatus.days === 0 && (
                 <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs font-semibold text-amber-800">

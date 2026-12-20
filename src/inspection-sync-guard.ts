@@ -1,9 +1,9 @@
 import { formatDateKey } from "./date-utils";
+import { API_URL } from "./school-config";
 
 const LEGACY_CLEANING_DATA_API_URL =
   "https://script.google.com/macros/s/AKfycbyTSx3ggaJfXtYd_rQ67FoI5pPb8y_LXcTAm6RiSnkf34uiZL5GZBStGVMXyGCHQ5JfEA/exec";
-const CURRENT_CLEANING_DATA_API_URL =
-  "https://script.google.com/macros/s/AKfycbwfmqSlIqJ0-2CoAQ1Uv7nrL47x3zsqToUWP0brNiHBnJGFIvz450w33ANBmltvOjNPTg/exec";
+const CURRENT_CLEANING_DATA_API_URL = API_URL;
 
 const OPTIMISTIC_STATUS_TTL_MS = 2 * 60 * 1000;
 

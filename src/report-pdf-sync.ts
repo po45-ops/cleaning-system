@@ -1,6 +1,6 @@
+import { API_URL as SCHOOL_API_URL } from "./school-config";
 /** ไฟล์ PDF ฉบับเต็มของแต่ละภาคเรียนบน Google Drive (ลิงก์คงที่ อัปโหลดใหม่แล้วแทนที่ไฟล์เดิม) */
-const API_URL =
-  "https://script.google.com/macros/s/AKfycbwfmqSlIqJ0-2CoAQ1Uv7nrL47x3zsqToUWP0brNiHBnJGFIvz450w33ANBmltvOjNPTg/exec";
+const API_URL = SCHOOL_API_URL;
 
 export type ReportPdfLink = {
   url: string;
