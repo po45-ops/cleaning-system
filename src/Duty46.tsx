@@ -59,7 +59,7 @@ export type Data46 = {
   inspLog?: { id: string; date: string; zoneId: number; by: string; verified: boolean }[];
   teacherScores?: TeacherScore46[];
 };
-export type Inspection46 = { date: string; zoneId: string | number; score: string | number | null; status: string };
+export type Inspection46 = { date: string; zoneId: string | number; score: string | number | null; status: string; notes?: string };
 
 // ---------------------------------------------------------------- API
 export const api46 = async <T,>(action: string, payload: Record<string, unknown> = {}): Promise<T> => {
@@ -382,6 +382,55 @@ export const absentSummary = (data: Data46, from: string, to: string, zoneId?: n
   return [...map.values()].map((x) => ({ ...x, dates: x.dates.sort() })).sort((a, b) => b.dates.length - a.dates.length || a.name.localeCompare(b.name, "th"));
 };
 
+/** ครูเวรของวันนั้น และใครกด "ดูเวรแล้ว" บ้าง */
+const dutyOfDay = (data: Data46, key: string) => {
+  const dayName = DAY_NAMES[parseLocalDate(key).getDay()];
+  const team = data.teachers.filter((t) => t.role !== "director" && t.dutyDays.includes(dayName));
+  const checks = data.duty.filter((d) => d.date === key && d.type === "duty");
+  const nameOf = (id: string) => data.teachers.find((t) => t.id === id)?.name || id;
+  return { team, checks: checks.map((c) => ({ ...c, name: nameOf(c.teacherId) })) };
+};
+
+/** ผอ./แอดมิน: ครูเวรดูเวรครบไหม รายวันในสัปดาห์ */
+export function DutyWeekCard({ data, week }: { data: Data46; week: string }) {
+  const today = todayKey();
+  const holidays = new Set(data.holidays.map((h) => h.date));
+  const days = schoolDays(week, addDays(week, 4), holidays);
+  return (
+    <section className={`${card} border-t-4 border-t-blue-500`}>
+      <h2 className="mb-1 flex items-center gap-2 text-lg font-bold">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100"><ClipboardCheck className="h-5 w-5 text-blue-600" /></span>
+        ครูเวรดูเวรสัปดาห์นี้
+      </h2>
+      <p className="mb-3 text-xs text-slate-500">ครูเวรวันละหลายคน คนใดคนหนึ่งกด "ดูเวรแล้ว" ก็นับว่าวันนั้นมีครูเวรดูแลแล้ว</p>
+      <div className="space-y-2">
+        {days.map((d) => {
+          const { team, checks } = dutyOfDay(data, d);
+          const future = d > today;
+          return (
+            <div key={d} className={`rounded-2xl border p-3 ${checks.length ? "border-emerald-100 bg-emerald-50/50" : future ? "border-slate-100 bg-slate-50" : "border-amber-100 bg-amber-50/50"}`}>
+              <div className="flex items-center gap-2">
+                <span className="font-bold">{thaiDay(d)}</span>
+                <span className={`ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${checks.length ? "bg-emerald-500 text-white" : future ? "bg-slate-200 text-slate-600" : "bg-amber-100 text-amber-800"}`}>
+                  {checks.length ? "ดูเวรแล้ว" : future ? "ยังไม่ถึง" : "ยังไม่มีครูกด"}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-slate-500">ครูเวร: {team.length ? team.map((t) => t.name).join(", ") : "ยังไม่ได้ตั้งครูเวรวันนี้"}</p>
+              {checks.map((c) => (
+                <p key={c.teacherId} className="mt-1 text-sm">
+                  <b className="text-emerald-700">✓ {c.name}</b>
+                  {c.comment && <span className="text-slate-600"> · "{c.comment}"</span>}
+                </p>
+              ))}
+            </div>
+          );
+        })}
+        {!days.length && <p className="text-sm text-slate-500">สัปดาห์นี้ไม่มีวันเรียน</p>}
+      </div>
+    </section>
+  );
+}
+
 const thaiDay = (key: string) => {
   const d = parseLocalDate(key);
   return `วัน${DAY_NAMES[d.getDay()]}ที่ ${thaiDate(key)}`;
@@ -410,7 +459,7 @@ function StaffHero({
       <h2 className="relative mt-0.5 text-xl font-bold leading-snug sm:text-2xl">
         {/* ไม่ให้ตัดบรรทัดกลางชื่อ/นามสกุล */}
         {title.split(" ").map((w, i) => (
-          <span key={i} className="inline-block whitespace-nowrap">
+          <span key={i} className={w.length <= 14 ? "inline-block whitespace-nowrap" : ""}>
             {w}
             {"\u00a0"}
           </span>
@@ -556,13 +605,12 @@ export const computeIndicators = (
 
   let dutyDue = 0;
   let dutyDone = 0;
+  // ครูเวรวันละ 2-3 คน: คนใดคนหนึ่งกด "ดูเวรแล้ว" ถือว่าวันนั้นมีครูเวรดูแลแล้ว
   days.forEach((d) => {
     const dayName = DAY_NAMES[parseLocalDate(d).getDay()];
-    teachers.forEach((t) => {
-      if (!t.dutyDays.includes(dayName)) return;
-      dutyDue += 1;
-      if (data.duty.some((x) => x.date === d && x.type === "duty" && x.teacherId === t.id)) dutyDone += 1;
-    });
+    if (!teachers.some((t) => t.dutyDays.includes(dayName))) return;
+    dutyDue += 1;
+    if (data.duty.some((x) => x.date === d && x.type === "duty")) dutyDone += 1;
   });
 
   const weeks = [...new Set(days.map(weekStartOf))].filter((w) => w <= weekStartOf(to));
@@ -625,6 +673,7 @@ export function ProjectEvaluation46({ inspections }: { inspections: Inspection46
   if (!data || !result) return <p className={card}>กำลังคำนวณผลการประเมิน...</p>;
   return (
     <div className="mx-auto max-w-4xl space-y-4">
+      <DutyWeekCard data={data} week={weekStartOf(todayKey())} />
       <div className={`${card} relative overflow-hidden`}>
         <CardHead char="trophy" className="mb-3">
         <h2 className="mb-1 flex items-center gap-2 text-xl font-bold">
@@ -781,6 +830,7 @@ function TeacherHome({ data, me, inspections }: { data: Data46; me: Teacher46; i
   const isSchoolDay = schoolDays(today, today, holidays).length === 1;
   const onDuty = isSchoolDay && me.dutyDays.includes(dayName);
   const done = data.duty.find((d) => d.date === today && d.type === "duty" && d.teacherId === me.id);
+  const todayDuty = dutyOfDay(data, today);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -815,19 +865,31 @@ function TeacherHome({ data, me, inspections }: { data: Data46; me: Teacher46; i
           </>
         }
       />
-      {onDuty && (
-        <section className={`${card} border-t-4 border-t-blue-500`}>
-          <h2 className="mb-2 flex items-center gap-2 text-lg font-bold">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100"><ClipboardCheck className="h-5 w-5 text-blue-600" /></span> ครูเวรประจำวัน
-          </h2>
+      <section className={`${card} border-t-4 border-t-blue-500`}>
+        <h2 className="mb-1 flex items-center gap-2 text-lg font-bold">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100"><ClipboardCheck className="h-5 w-5 text-blue-600" /></span> ครูเวรประจำวัน
+        </h2>
+        <p className="mb-3 text-xs text-slate-500">
+          ครูเวรวันนี้: {!isSchoolDay ? "วันนี้ไม่มีเรียน" : todayDuty.team.length ? todayDuty.team.map((t) => t.name).join(", ") : "ยังไม่ได้ตั้ง"}
+        </p>
+        {onDuty ? (
           <div className="space-y-3">
             <ZoneTodayGrid inspections={inspections} date={today} />
             <p className="text-xs text-slate-500">เขตสีเหลืองยังไม่มีพี่สภาตรวจ ครูช่วยเตือนพี่สภาได้</p>
-            {done ? (
-              <p className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 font-bold text-emerald-700">
-                <CheckCircle className="h-5 w-5" /> ดูเวรวันนี้แล้ว
-              </p>
-            ) : (
+            {todayDuty.checks.length > 0 && (
+              <div className="rounded-xl bg-emerald-50 p-3">
+                <p className="flex items-center gap-2 font-bold text-emerald-700">
+                  <CheckCircle className="h-5 w-5" /> วันนี้ครูเวรดูเวรแล้ว
+                </p>
+                {todayDuty.checks.map((c) => (
+                  <p key={c.teacherId} className="mt-1 text-sm text-emerald-900">
+                    {c.name}
+                    {c.comment && <span className="text-slate-600"> · "{c.comment}"</span>}
+                  </p>
+                ))}
+              </div>
+            )}
+            {!done && (
               <>
                 <textarea
                   id="duty46-comment"
@@ -838,14 +900,26 @@ function TeacherHome({ data, me, inspections }: { data: Data46; me: Teacher46; i
                   rows={2}
                 />
                 <button type="button" disabled={busy} onClick={saveDuty} className={`${btn} w-full bg-blue-600 py-4 text-lg text-white`}>
-                  <CheckCircle className="h-5 w-5" /> ดูเวรแล้ว
+                  <CheckCircle className="h-5 w-5" /> {todayDuty.checks.length ? "ฉันดูเวรด้วย" : "ดูเวรแล้ว"}
                 </button>
               </>
             )}
           </div>
-          {msg && <p className="mt-2 text-sm text-emerald-700">{msg}</p>}
-        </section>
-      )}
+        ) : (
+          <div className="rounded-2xl bg-slate-50 p-3 text-sm text-slate-600">
+            {me.dutyDays.length ? (
+              <>
+                วันนี้ไม่ใช่วันเวรของครู ปุ่ม <b>"ดูเวรแล้ว"</b> จะขึ้นในวันเวร
+                {nextDuty && <> · เวรครั้งถัดไป <b>วัน{DAY_NAMES[parseLocalDate(nextDuty).getDay()]}ที่ {thaiDate(nextDuty)}</b></>}
+              </>
+            ) : (
+              <>ครูยังไม่มีวันเวร (แอดมินตั้งได้ที่ ตั้งค่า → ครูและวันเวร)</>
+            )}
+            {todayDuty.checks.length > 0 && <p className="mt-1 font-semibold text-emerald-700">วันนี้ {todayDuty.checks.map((c) => c.name).join(", ")} ดูเวรแล้ว</p>}
+          </div>
+        )}
+        {msg && <p className="mt-2 text-sm text-emerald-700">{msg}</p>}
+      </section>
       <TeacherScorePanel data={data} meId={me.id} blockedGrades={me.homeroom} highlight={onDuty} />
       {me.homeroom.map((g) => (
         <HomeroomCard key={g} grade={g} week={week} data={data} me={me} inspections={inspections} />
@@ -859,6 +933,9 @@ function HomeroomCard({ grade, week, data, me, inspections }: { grade: string; w
   const end = addDays(week, 4);
   const score = zoneScores(inspections, week, end)[zone - 1];
   const att = data.attendance.filter((a) => a.zoneId === zone && a.date >= week && a.date <= end);
+  const weekInsp = latestByDayZone(inspections, week, end)
+    .filter((i) => Number(i.zoneId) === zone)
+    .sort((a, b) => formatDateKey(a.date).localeCompare(formatDateKey(b.date)));
   const attPct = pct(att.reduce((s, a) => s + a.present, 0), att.reduce((s, a) => s + a.total, 0));
   const acked = data.ack.some((a) => a.weekStart === week && a.personId === me.id && a.grade === grade);
   const [busy, setBusy] = useState(false);
@@ -888,6 +965,24 @@ function HomeroomCard({ grade, week, data, me, inspections }: { grade: string; w
           <div className="text-3xl font-bold text-violet-700">{attPct ?? "-"}%</div>
           <div className="text-xs text-slate-500">มาทำเวร ({att.length} วันที่เช็กชื่อ)</div>
         </div>
+      </div>
+      <div className="mb-3">
+        <p className="mb-1.5 text-sm font-bold text-slate-700">ผลตรวจและหมายเหตุจากสภานักเรียน</p>
+        {weekInsp.length ? (
+          <ul className="divide-y divide-violet-100 overflow-hidden rounded-xl border border-violet-100">
+            {weekInsp.map((i) => (
+              <li key={formatDateKey(i.date)} className="flex items-start gap-2 bg-white px-3 py-2 text-sm">
+                <span className="w-14 shrink-0 text-xs text-slate-500">{thaiDate(formatDateKey(i.date)).replace(/ \d+$/, "")}</span>
+                <span className="min-w-0 flex-1 text-slate-700">{i.notes?.trim() ? i.notes : <span className="text-slate-400">ไม่มีหมายเหตุ</span>}</span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${Number(i.score) >= 3 ? "bg-emerald-50 text-emerald-700" : Number(i.score) >= 2 ? "bg-sky-50 text-sky-700" : "bg-amber-50 text-amber-800"}`}>
+                  {i.score ?? "-"}/3{i.status === "pending" ? " · รออนุมัติ" : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-500">ยังไม่มีผลตรวจสัปดาห์นี้</p>
+        )}
       </div>
       <div className="mb-3">
         <p className="mb-1.5 text-sm font-bold text-slate-700">นักเรียนที่ขาดเวรสัปดาห์นี้</p>
@@ -938,7 +1033,7 @@ function DirectorHome({ data, inspections }: { data: Data46; inspections: Inspec
         char="director"
         tone="orange"
         kicker={thaiDay(today)}
-        title="สรุปเวรทำความสะอาดสัปดาห์นี้"
+        title="สรุปเวรทำความสะอาด สัปดาห์นี้"
         chips={
           <>
             <Chip strong>สัปดาห์เริ่ม {thaiDate(week)}</Chip>
@@ -969,6 +1064,7 @@ function DirectorHome({ data, inspections }: { data: Data46; inspections: Inspec
           ))}
         </div>
       </section>
+      <DutyWeekCard data={data} week={week} />
       <section className={`${card} relative overflow-hidden border-t-4 border-t-amber-400`}>
         <CardHead char="trophy" small className="mb-3">
         <h2 className="flex items-center gap-2 text-lg font-bold">
