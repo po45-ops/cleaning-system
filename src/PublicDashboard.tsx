@@ -426,18 +426,18 @@ export default function PublicDashboard({
                     type="button"
                     onClick={() => setOpenZoneId(zone.id)}
                     aria-label={`${zone.name} ${meta.label}`}
-                    className={`group relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border p-2 py-2.5 text-center shadow-[0_3px_0_rgba(15,23,42,0.06)] transition active:scale-95 hover:-translate-y-0.5 hover:shadow-lg md:aspect-auto md:flex-row md:justify-start md:gap-4 md:rounded-2xl md:px-5 md:py-4 md:text-left ${meta.cardClass}`}
+                    className={`group relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border p-2 py-2.5 text-center shadow-[0_3px_0_rgba(15,23,42,0.06)] transition active:scale-95 hover:-translate-y-0.5 hover:shadow-lg lg:aspect-auto lg:flex-row lg:justify-start lg:gap-4 lg:rounded-2xl lg:px-5 lg:py-4 lg:text-left ${meta.cardClass}`}
                   >
                     {hasNote && (
                       <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-500" />
                     )}
                     <span
-                      className={`order-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-4 ring-white/70 transition group-hover:scale-110 sm:h-11 sm:w-11 md:order-1 md:h-12 md:w-12 ${meta.iconClass}`}
+                      className={`order-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-4 ring-white/70 transition group-hover:scale-110 sm:h-11 sm:w-11 lg:order-1 lg:h-12 lg:w-12 ${meta.iconClass}`}
                     >
                       <StateIcon state={zone.state} />
                     </span>
-                    <span className="order-1 flex min-w-0 flex-col items-center gap-1.5 md:order-2 md:flex-1 md:items-start md:gap-1">
-                      <span className="text-[13px] font-black leading-tight text-slate-800 sm:text-base md:text-lg">
+                    <span className="order-1 flex min-w-0 flex-col items-center gap-1.5 lg:order-2 lg:flex-1 lg:items-start lg:gap-1">
+                      <span className="whitespace-nowrap text-[13px] font-black leading-tight text-slate-800 sm:text-base lg:text-lg">
                         {zone.name}
                         {zone.class ? (
                           <span className="ml-0.5 text-[10px] font-medium text-slate-400 sm:text-xs">
@@ -446,17 +446,17 @@ export default function PublicDashboard({
                         ) : null}
                       </span>
                       <span
-                        className={`hidden rounded-full bg-white/70 px-2 py-0.5 text-xs font-bold md:inline-block ${meta.textClass}`}
+                        className={`hidden rounded-full bg-white/70 px-2 py-0.5 text-xs font-bold lg:inline-block ${meta.textClass}`}
                       >
                         {meta.label}
                       </span>
                     </span>
                     <span
-                      className={`order-3 text-[11px] font-bold sm:text-xs md:hidden ${meta.textClass}`}
+                      className={`order-3 text-[11px] font-bold sm:text-xs lg:hidden ${meta.textClass}`}
                     >
                       {meta.label}
                     </span>
-                    <span className="order-4 hidden text-lg font-black text-slate-600 md:block">
+                    <span className="order-4 hidden text-lg font-black text-slate-600 lg:block">
                       {zone.record && zone.state !== "pending"
                         ? `${Number(zone.record.score) || 0}/3`
                         : ""}

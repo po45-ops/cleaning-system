@@ -1170,7 +1170,7 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <div className="hidden md:flex bg-emerald-700/40 p-1 rounded-xl items-center gap-1 border border-emerald-500/30">
+            <div className={`hidden ${user.role === "admin" ? "xl:flex" : "md:flex"} bg-emerald-700/40 p-1 rounded-xl items-center gap-1 border border-emerald-500/30`}>
               <button
                 onClick={() => setActiveTab("overview")}
                 className={`px-2 lg:px-3 py-2 flex items-center gap-1.5 lg:gap-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
@@ -1273,7 +1273,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className={`max-w-[1500px] mx-auto p-4 md:pb-4 mt-2 ${user.role === "admin" ? "pb-44" : "pb-28"}`}>
+      <main className={`max-w-[1500px] mx-auto p-4 mt-2 ${user.role === "admin" ? "pb-44 xl:pb-4" : "pb-28 md:pb-4"}`}>
         {activeTab === "overview" ? (
           <>
             {user.role === "admin" && (
@@ -1373,7 +1373,7 @@ export default function App() {
         )}
       </main>
 
-      <nav className={`nav-3d md:hidden fixed bottom-0 left-0 w-full gap-1 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] z-50 print:hidden ${user.role === "admin" ? "grid grid-cols-4" : "flex justify-between"}`}>
+      <nav className={`nav-3d fixed bottom-0 left-0 w-full gap-1 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] z-50 print:hidden ${user.role === "admin" ? "grid grid-cols-4 xl:hidden md:mx-auto md:max-w-3xl md:left-1/2 md:-translate-x-1/2" : "flex justify-between md:hidden"}`}>
         <button
           onClick={() => setActiveTab("overview")}
           className={`flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 ${
@@ -2858,7 +2858,10 @@ function TeacherApproval({
                     {ZONES.find((z) => z.id === Number(item.zoneId))?.name}
                   </span>
                   <span className="truncate text-xs text-slate-600">
-                    {formatThaiDateShort(item.date)}
+                    <span className="sm:hidden">
+                      {new Date(formatDateKey(item.date) + "T12:00:00").toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" })}
+                    </span>
+                    <span className="hidden sm:inline">{formatThaiDateShort(item.date)}</span>
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -6041,7 +6044,7 @@ function UserManagement({
             {isSaving ? "กำลังบันทึก..." : "เพิ่ม / เปลี่ยนรหัส"}
           </button>
         </form>
-        <ul className="grid grid-cols-2 gap-2 md:hidden">
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:hidden">
           {credentials.map((c) => (
             <li key={c.id} className="flex items-center justify-between gap-1 rounded-xl border border-slate-200 bg-white py-1.5 pl-3 pr-1.5">
               <span className="min-w-0">
@@ -6064,7 +6067,7 @@ function UserManagement({
             </li>
           ))}
         </ul>
-        <div className="hidden overflow-x-auto rounded-2xl border border-slate-200/80 md:block">
+        <div className="hidden overflow-x-auto rounded-2xl border border-slate-200/80 lg:block">
           <table className="w-full min-w-[560px] bg-white text-left">
             <thead>
               <tr className="bg-slate-50 text-sm text-slate-600">

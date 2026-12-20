@@ -495,7 +495,16 @@ export function ProjectEvaluation46({ inspections }: { inspections: Inspection46
             <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <span className={`mb-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${tone.badge}`}>โครงงาน{r.project}</span>
-                <p className="font-semibold leading-snug">{r.label}</p>
+                <p className="font-semibold leading-snug">
+                  {r.label.includes(" (") ? (
+                    <>
+                      {r.label.split(" (")[0]}{" "}
+                      <span className="inline-block whitespace-nowrap">({r.label.split(" (").slice(1).join(" (")}</span>
+                    </>
+                  ) : (
+                    r.label
+                  )}
+                </p>
               </div>
               <div className="text-right">
                 <div className={`text-2xl font-bold ${r.value === null ? "text-slate-400" : pass ? "text-emerald-600" : "text-amber-600"}`}>
@@ -546,7 +555,7 @@ export function StaffApp46({
           <div className="flex shrink-0 gap-2">
             {user.role === "director" && (
               <button type="button" onClick={() => setTab(tab === "home" ? "eval" : "home")} className="rounded-xl bg-emerald-700 px-3 py-2 text-sm font-bold">
-                {tab === "home" ? "ผลการประเมิน" : "สรุปสัปดาห์"}
+                {tab === "home" ? "ประเมินผล" : "สรุปสัปดาห์"}
               </button>
             )}
             <button type="button" onClick={onLogout} className="rounded-xl bg-emerald-700 p-2" aria-label="ออกจากระบบ">
