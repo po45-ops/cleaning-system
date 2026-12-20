@@ -22,6 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { formatDateKey, parseLocalDate } from "./date-utils";
+import { Char, PageHero } from "./ui3d";
 
 export const API_URL =
   "https://script.google.com/macros/s/AKfycbwfmqSlIqJ0-2CoAQ1Uv7nrL47x3zsqToUWP0brNiHBnJGFIvz450w33ANBmltvOjNPTg/exec";
@@ -180,7 +181,7 @@ export const login46 = async (who: "teacher" | "director", password: string, tea
 };
 
 const btn = "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 font-bold transition disabled:opacity-50";
-const card = "rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5";
+const card = "rounded-3xl border border-emerald-100 bg-white p-4 shadow-sm sm:p-5";
 
 export function StaffLoginForm({ onLogin }: { onLogin: (u: { role: "teacher" | "director"; id?: string }) => void }) {
   const [who, setWho] = useState<"teacher" | "director">("teacher");
@@ -424,8 +425,9 @@ export function ProjectEvaluation46({ inspections }: { inspections: Inspection46
   if (!data || !result) return <p className={card}>กำลังคำนวณผลการประเมิน...</p>;
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <div className={card}>
-        <h2 className="mb-1 flex items-center gap-2 text-xl font-bold">
+      <div className={`${card} relative overflow-hidden`}>
+        <Char name="trophy" className="absolute -right-2 -top-1 h-24 w-auto opacity-95 sm:h-28" />
+        <h2 className="mb-1 flex items-center gap-2 pr-20 text-xl font-bold">
           <BarChart3 className="text-emerald-600" /> ผลการประเมินโครงงานคุณธรรม 4+6
         </h2>
         <p className="mb-3 text-sm text-slate-500">เกณฑ์ผ่านทุกข้อ ร้อยละ {TARGET} ขึ้นไป คำนวณจากข้อมูลในระบบโดยอัตโนมัติ ไม่นับวันหยุดและเสาร์-อาทิตย์</p>
@@ -486,11 +488,11 @@ export function StaffApp46({
   const [tab, setTab] = useState<"home" | "eval">("home");
   const me = data?.teachers.find((t) => t.id === (data?.me.id || user.id));
   return (
-    <div className="min-h-screen bg-slate-50 pb-10 text-slate-800">
-      <header className="sticky top-0 z-40 bg-emerald-600 p-3 text-white shadow-md">
+    <div className="app-bg min-h-screen pb-10 text-slate-800">
+      <header className="header-3d sticky top-0 z-40 p-3 text-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="font-bold leading-tight">ระบบตรวจเวรทำความสะอาด</h1>
+            <h1 className="text-[15px] font-bold leading-tight">ระบบตรวจเวรทำความสะอาด</h1>
             <p className="truncate text-xs text-emerald-100">{user.role === "director" ? "ผู้อำนวยการ" : me?.name || "ครู"}</p>
           </div>
           <div className="flex shrink-0 gap-2">
@@ -508,6 +510,13 @@ export function StaffApp46({
       <main className="mx-auto max-w-4xl space-y-4 p-4">
         {error && <p className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
         {!data && !error && <p className="py-10 text-center text-slate-500">กำลังโหลดข้อมูล...</p>}
+        {data && tab === "home" && (
+          <PageHero
+            title={user.role === "director" ? "สวัสดีครับ ท่านผู้อำนวยการ" : `สวัสดี ${me?.name || "คุณครู"}`}
+            subtitle={user.role === "director" ? "ดูภาพรวมเวรทำความสะอาดของสัปดาห์นี้" : "ขอบคุณที่ช่วยดูแลน้อง ๆ ทำเวรนะครับ"}
+            char={user.role === "director" ? "director" : "teacher"}
+          />
+        )}
         {data && tab === "eval" && <ProjectEvaluation46 inspections={inspections} />}
         {data && tab === "home" && user.role === "teacher" && me && <TeacherHome data={data} me={me} inspections={inspections} />}
         {data && tab === "home" && user.role === "director" && <DirectorHome data={data} inspections={inspections} />}

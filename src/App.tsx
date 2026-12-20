@@ -63,7 +63,9 @@ import {
   ChevronDown,
   Home,
   LogIn,
+  Settings,
 } from "lucide-react";
+import { Char, StepHeader } from "./ui3d";
 import PublicDashboard from "./PublicDashboard";
 import CouncilOverviewCard from "./CouncilOverviewCard";
 import {
@@ -669,6 +671,7 @@ export default function App() {
   const [user, setUser] = useState<AuthUser | null>(readStoredAuthUser);
 
   const [activeTab, setActiveTab] = useState<AppTab>("overview");
+  const [settingsTab, setSettingsTab] = useState<"passwords" | "data">("passwords");
   const [showLogin, setShowLogin] = useState(false);
   const [inspections, setInspections] = useState<InspectionRecord[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
@@ -1105,8 +1108,8 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-800 pb-20 md:pb-24 print:bg-white print:pb-0">
-      <header className="bg-emerald-600 text-white p-3 md:p-4 shadow-md print:hidden sticky top-0 z-40">
+    <div className="app-bg min-h-screen font-sans text-slate-800 pb-20 md:pb-24 print:bg-white print:pb-0">
+      <header className="header-3d text-white p-3 md:p-4 print:hidden sticky top-0 z-40">
         <div className="max-w-[1500px] mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <div className="group relative bg-white p-1 rounded-full w-11 h-11 md:w-12 md:h-12 flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
@@ -1214,22 +1217,12 @@ export default function App() {
                   <button
                     onClick={() => setActiveTab("users")}
                     className={`px-2 lg:px-3 py-2 flex items-center gap-1.5 lg:gap-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
-                      activeTab === "users"
+                      (activeTab === "users" || activeTab === "data46")
                         ? "bg-white text-emerald-700 shadow-sm"
                         : "text-emerald-50 hover:bg-emerald-600/60"
                     }`}
                   >
-                    <Key className="w-4 h-4" /> รหัสผ่าน
-                  </button>
-                  <button
-                    onClick={() => setActiveTab("data46")}
-                    className={`px-2 lg:px-3 py-2 flex items-center gap-1.5 lg:gap-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
-                      activeTab === "data46"
-                        ? "bg-white text-emerald-700 shadow-sm"
-                        : "text-emerald-50 hover:bg-emerald-600/60"
-                    }`}
-                  >
-                    <Users className="w-4 h-4" /> ข้อมูล
+                    <Settings className="w-4 h-4" /> ตั้งค่า
                   </button>
                   <button
                     onClick={() => setActiveTab("eval46")}
@@ -1256,11 +1249,26 @@ export default function App() {
         </div>
       </header>
 
-      <main className="max-w-[1500px] mx-auto p-4 pb-28 md:pb-4 mt-2">
+      <main className={`max-w-[1500px] mx-auto p-4 md:pb-4 mt-2 ${user.role === "admin" ? "pb-44" : "pb-28"}`}>
         {activeTab === "overview" ? (
           <>
             {user.role === "admin" && (
               <CouncilOverviewCard inspections={inspections} />
+            )}
+            {user.role === "student" && (
+              <section className="relative mb-4 overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 p-4 pr-28 text-white shadow-[0_14px_28px_-16px_rgba(4,120,87,0.8)]">
+                <div className="absolute -left-6 -top-10 h-28 w-28 rounded-full bg-white/10" />
+                <p className="relative text-sm text-emerald-50">สวัสดี พี่สภา {user.id}</p>
+                <p className="relative text-lg font-bold leading-snug">วันนี้มาช่วยกันทำให้โรงเรียนใสปิ๊งกัน!</p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("student")}
+                  className="relative mt-3 inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2 text-sm font-bold text-emerald-700 shadow-[0_3px_0_rgba(4,120,87,0.35)] active:translate-y-0.5"
+                >
+                  <Camera className="h-4 w-4" /> ไปบันทึกผลตรวจ
+                </button>
+                <Char name="council" className="absolute bottom-0 right-3 h-[115%] max-h-36 w-auto" />
+              </section>
             )}
             <PublicDashboard
               inspections={inspections}
@@ -1321,11 +1329,27 @@ export default function App() {
                 createInspection={createInspectionRecord}
               />
             )}
-            {user.role === "admin" && activeTab === "data46" && <AdminData46 />}
+            {user.role === "admin" && (activeTab === "users" || activeTab === "data46") && (
+              <div className="mx-auto mb-4 flex max-w-md rounded-2xl border border-emerald-100 bg-white p-1 shadow-sm">
+                {([["passwords", "รหัสผ่าน"], ["data", "ข้อมูลครู นักเรียน วันหยุด"]] as const).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setSettingsTab(k)}
+                    className={`flex-1 rounded-xl px-3 py-2 text-sm font-bold transition ${
+                      settingsTab === k ? "nav-3d-active" : "text-slate-500"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {user.role === "admin" && (activeTab === "users" || activeTab === "data46") && settingsTab === "data" && <AdminData46 />}
             {user.role === "admin" && activeTab === "eval46" && (
               <ProjectEvaluation46 inspections={inspections} />
             )}
-            {user.role === "admin" && activeTab === "users" && (
+            {user.role === "admin" && (activeTab === "users" || activeTab === "data46") && settingsTab === "passwords" && (
               <UserManagement
                 credentials={studentCredentials}
                 setCredentials={setStudentCredentials}
@@ -1337,12 +1361,12 @@ export default function App() {
         )}
       </main>
 
-      <nav className="md:hidden fixed bottom-0 left-0 w-full bg-white shadow-[0_-2px_10px_rgba(0,0,0,0.1)] flex justify-between gap-0.5 px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] z-50 print:hidden">
+      <nav className={`nav-3d md:hidden fixed bottom-0 left-0 w-full gap-1 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] z-50 print:hidden ${user.role === "admin" ? "grid grid-cols-4" : "flex justify-between"}`}>
         <button
           onClick={() => setActiveTab("overview")}
-          className={`flex min-w-0 flex-1 flex-col items-center rounded-lg px-0.5 py-2 ${
+          className={`flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 ${
             activeTab === "overview"
-              ? "text-emerald-600 font-bold"
+              ? "nav-3d-active font-bold"
               : "text-slate-400"
           }`}
         >
@@ -1352,9 +1376,9 @@ export default function App() {
 
         <button
           onClick={() => setActiveTab("student")}
-          className={`flex min-w-0 flex-1 flex-col items-center rounded-lg px-0.5 py-2 ${
+          className={`flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 ${
             activeTab === "student"
-              ? "text-emerald-600 font-bold"
+              ? "nav-3d-active font-bold"
               : "text-slate-400"
           }`}
         >
@@ -1364,9 +1388,9 @@ export default function App() {
 
         <button
           onClick={() => setActiveTab("teacher")}
-          className={`relative flex min-w-0 flex-1 flex-col items-center rounded-lg px-0.5 py-2 ${
+          className={`relative flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 ${
             activeTab === "teacher"
-              ? "text-emerald-600 font-bold"
+              ? "nav-3d-active font-bold"
               : "text-slate-400"
           }`}
         >
@@ -1381,9 +1405,9 @@ export default function App() {
 
         <button
           onClick={() => setActiveTab("calendar")}
-          className={`flex min-w-0 flex-1 flex-col items-center rounded-lg px-0.5 py-2 ${
+          className={`flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 ${
             activeTab === "calendar"
-              ? "text-emerald-600 font-bold"
+              ? "nav-3d-active font-bold"
               : "text-slate-400"
           }`}
         >
@@ -1395,9 +1419,9 @@ export default function App() {
           <>
             <button
               onClick={() => setActiveTab("report")}
-              className={`flex min-w-0 flex-1 flex-col items-center rounded-lg px-0.5 py-2 ${
+              className={`flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 ${
                 activeTab === "report"
-                  ? "text-emerald-600 font-bold"
+                  ? "nav-3d-active font-bold"
                   : "text-slate-400"
               }`}
             >
@@ -1406,31 +1430,20 @@ export default function App() {
             </button>
             <button
               onClick={() => setActiveTab("users")}
-              className={`flex min-w-0 flex-1 flex-col items-center rounded-lg px-0.5 py-2 ${
-                activeTab === "users"
-                  ? "text-emerald-600 font-bold"
+              className={`flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 ${
+                (activeTab === "users" || activeTab === "data46")
+                  ? "nav-3d-active font-bold"
                   : "text-slate-400"
               }`}
             >
-              <Key className="w-6 h-6 mb-1" />
-              <span className="text-[10px]">รหัสผ่าน</span>
-            </button>
-            <button
-              onClick={() => setActiveTab("data46")}
-              className={`flex min-w-0 flex-1 flex-col items-center rounded-lg px-0.5 py-2 ${
-                activeTab === "data46"
-                  ? "text-emerald-600 font-bold"
-                  : "text-slate-400"
-              }`}
-            >
-              <Users className="w-6 h-6 mb-1" />
-              <span className="text-[10px]">ข้อมูล</span>
+              <Settings className="w-6 h-6 mb-1" />
+              <span className="text-[10px]">ตั้งค่า</span>
             </button>
             <button
               onClick={() => setActiveTab("eval46")}
-              className={`flex min-w-0 flex-1 flex-col items-center rounded-lg px-0.5 py-2 ${
+              className={`flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 ${
                 activeTab === "eval46"
-                  ? "text-emerald-600 font-bold"
+                  ? "nav-3d-active font-bold"
                   : "text-slate-400"
               }`}
             >
@@ -1577,18 +1590,22 @@ function LoginScreen({
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col justify-center items-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-5 sm:p-8 w-full max-w-md overflow-hidden">
-        <img
-          src={`/cleaning-system/img/login-banner.webp`}
-          alt=""
-          aria-hidden="true"
-          width={960}
-          height={640}
-          className="-mx-5 -mt-5 mb-5 sm:-mx-8 sm:-mt-8 sm:mb-6 w-[calc(100%+2.5rem)] sm:w-[calc(100%+4rem)] max-w-none h-36 sm:h-44 object-cover object-center"
-        />
-        <div className="text-center mb-6 sm:mb-8">
-          <div className="w-24 h-24 mx-auto bg-slate-50 border-2 border-emerald-100 rounded-full flex items-center justify-center overflow-hidden mb-4 shadow-sm">
+    <div className="app-bg min-h-screen flex flex-col justify-center items-center p-4">
+      <div className="relative bg-white rounded-[2rem] shadow-[0_24px_48px_-24px_rgba(4,120,87,0.55)] border border-emerald-100 p-5 sm:p-8 w-full max-w-md overflow-hidden">
+        <div className="relative -mx-5 -mt-5 mb-4 h-44 overflow-hidden bg-gradient-to-b from-sky-100 via-emerald-50 to-white sm:-mx-8 sm:-mt-8 sm:h-52">
+          <img
+            src={`/cleaning-system/img/login-banner.webp`}
+            alt=""
+            aria-hidden="true"
+            width={960}
+            height={640}
+            className="absolute inset-0 h-full w-full object-cover opacity-30"
+          />
+          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white to-transparent" />
+          <Char name="students" className="absolute bottom-1 left-1/2 h-40 w-auto -translate-x-1/2 sm:h-48" />
+        </div>
+        <div className="text-center mb-5 sm:mb-6">
+          <div className="w-20 h-20 mx-auto -mt-2 bg-white border-4 border-emerald-100 rounded-full flex items-center justify-center overflow-hidden mb-3 shadow-[0_8px_18px_-8px_rgba(4,120,87,0.5)]">
             {schoolLogo ? (
               <img
                 src={schoolLogo}
@@ -1596,26 +1613,26 @@ function LoginScreen({
                 className="w-full h-full object-contain p-2"
               />
             ) : (
-              <Shield className="w-12 h-12 text-emerald-500" />
+              <Shield className="w-10 h-10 text-emerald-500" />
             )}
           </div>
-          <h1 className="text-2xl font-bold text-slate-800">
+          <h1 className="text-2xl font-bold text-emerald-900">
             ระบบตรวจเวรทำความสะอาด
           </h1>
-          <p className="text-slate-500">โรงเรียนไตรธารวิทยา</p>
+          <p className="text-emerald-700/80">โรงเรียนไตรธารวิทยา</p>
         </div>
 
-        <div className="flex bg-slate-100 p-1 rounded-xl mb-6">
+        <div className="flex bg-emerald-50 border border-emerald-100 p-1 rounded-2xl mb-6">
           <button
             type="button"
             onClick={() => {
               setLoginMode("student");
               setError("");
             }}
-            className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${
+            className={`flex-1 py-2.5 text-sm font-bold rounded-xl transition-all ${
               loginMode === "student"
-                ? "bg-white shadow text-emerald-700"
-                : "text-slate-500 hover:bg-slate-200"
+                ? "btn-3d text-white"
+                : "text-slate-500 hover:bg-emerald-100"
             }`}
           >
             สภานักเรียน
@@ -1626,10 +1643,10 @@ function LoginScreen({
               setLoginMode("admin");
               setError("");
             }}
-            className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${
+            className={`flex-1 py-2.5 text-sm font-bold rounded-xl transition-all ${
               loginMode === "admin"
-                ? "bg-white shadow text-emerald-700"
-                : "text-slate-500 hover:bg-slate-200"
+                ? "btn-3d text-white"
+                : "text-slate-500 hover:bg-emerald-100"
             }`}
           >
             แอดมิน
@@ -1640,10 +1657,10 @@ function LoginScreen({
               setLoginMode("staff");
               setError("");
             }}
-            className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${
+            className={`flex-1 py-2.5 text-sm font-bold rounded-xl transition-all ${
               loginMode === "staff"
-                ? "bg-white shadow text-emerald-700"
-                : "text-slate-500 hover:bg-slate-200"
+                ? "btn-3d text-white"
+                : "text-slate-500 hover:bg-emerald-100"
             }`}
           >
             ครู / ผอ.
@@ -1868,10 +1885,15 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 max-w-2xl mx-auto">
-      <h2 className="text-xl font-bold mb-6 flex items-center gap-2 border-b pb-3">
-        <Upload className="text-emerald-500" /> บันทึกการตรวจเวรประจำวัน
-      </h2>
+    <div className="bg-white rounded-3xl border border-emerald-100 p-4 sm:p-6 max-w-2xl mx-auto">
+      <div className="relative -mx-4 -mt-4 mb-5 overflow-hidden rounded-t-3xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 px-4 py-4 pr-24 text-white sm:-mx-6 sm:-mt-6 sm:px-6">
+        <div className="absolute -left-8 -top-10 h-28 w-28 rounded-full bg-white/10" />
+        <h2 className="relative text-base sm:text-xl font-bold flex items-center gap-2">
+          <Upload className="h-5 w-5" /> บันทึกการตรวจเวรประจำวัน
+        </h2>
+        <p className="relative mt-1 text-sm text-emerald-50">ทำตามขั้นตอน 1 ถึง 4 ได้เลย</p>
+        <Char name="council" className="absolute bottom-0 right-3 h-[120%] max-h-28 w-auto" />
+      </div>
 
       {message && (
         <div className="bg-green-50 text-green-700 p-4 rounded-lg mb-6 flex items-center gap-2">
@@ -1880,7 +1902,8 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <details className="group rounded-lg border border-slate-200 bg-slate-50">
+        <StepHeader step={1} title="เลือกวันที่และเขตที่ตรวจ" hint="เลือกเขตแล้ว จุดตรวจและรายชื่อน้องจะขึ้นมา" />
+        <details className="group rounded-2xl border border-emerald-100 bg-emerald-50/40">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-3 text-sm font-bold text-emerald-800">
             <span>ดูจุดตรวจทั้ง {ZONES.length} เขต</span>
             <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />
@@ -2016,18 +2039,19 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
           </div>
         )}
 
+        <StepHeader step={2} title="เช็กชื่อน้องที่มาทำเวร" hint="ทุกคนถูกติ๊กว่ามาไว้แล้ว แตะชื่อคนที่ไม่มา" />
         <AttendanceCheck zoneId={formData.zoneId} onChange={setAttendance} />
 
         <div>
-          <label className="block text-sm font-semibold mb-2">
-            เกณฑ์การให้คะแนน
-          </label>
+          <div className="mb-3">
+            <StepHeader step={3} title="ให้คะแนนความสะอาด" />
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {RUBRIC.map((r) => (
               <div
                 key={r.score}
                 onClick={() => setFormData({ ...formData, score: r.score })}
-                className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
+                className={`p-3 rounded-2xl border-2 cursor-pointer transition-all ${
                   formData.score === r.score
                     ? r.color
                     : "border-slate-200 hover:border-emerald-300"
@@ -2048,9 +2072,9 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
         </div>
 
         <div>
-          <label className="block text-sm font-semibold mb-2">
-            รูปภาพประกอบ (ต้องแนบ 3 รูป)
-          </label>
+          <div className="mb-3">
+            <StepHeader step={4} title="ถ่ายรูปประกอบ 3 รูป และหมายเหตุ" />
+          </div>
           <div className="grid grid-cols-3 gap-3 mb-3">
             {images.map((src, idx) => (
               <div
@@ -2074,7 +2098,7 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
             {[...Array(3 - images.length)].map((_, idx) => (
               <div
                 key={`empty-${idx}`}
-                className="aspect-square rounded-lg border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-slate-400 bg-slate-50"
+                className="aspect-square rounded-2xl border-2 border-dashed border-emerald-200 flex flex-col items-center justify-center text-emerald-400 bg-emerald-50/50"
               >
                 <Camera className="w-8 h-8 mb-1 opacity-50" />
                 <span className="text-xs">
@@ -2084,7 +2108,7 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
             ))}
           </div>
           {images.length < 3 && (
-            <label className="block w-full text-center p-3 bg-slate-100 border border-slate-300 rounded-lg cursor-pointer hover:bg-slate-200">
+            <label className="block w-full text-center p-3 bg-emerald-50 border border-emerald-200 rounded-2xl cursor-pointer hover:bg-emerald-100">
               <span className="font-medium text-emerald-700">
                 คลิกเพื่อเลือกรูปภาพ / ถ่ายรูป
               </span>
@@ -2118,7 +2142,7 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 rounded-xl shadow-lg flex items-center justify-center gap-2"
+          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-lg font-bold py-4 rounded-2xl flex items-center justify-center gap-2"
         >
           {isSubmitting ? "กำลังดำเนินการ..." : "บันทึกและส่งข้อมูล"}
         </button>
