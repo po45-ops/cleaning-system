@@ -11,6 +11,7 @@ import {
 } from "./date-utils";
 import { fetchReportConfig, saveReportConfig } from "./report-config-sync";
 import {
+  AbsenceReport46,
   AdminData46,
   AttendanceCheck,
   MondayAnnounce46,
@@ -565,7 +566,7 @@ export default function App() {
   const [user, setUser] = useState<AuthUser | null>(readStoredAuthUser);
 
   const [activeTab, setActiveTab] = useState<AppTab>("overview");
-  const [evalTab, setEvalTab] = useState<"eval" | "month" | "cert">("month");
+  const [evalTab, setEvalTab] = useState<"eval" | "month" | "cert" | "absent">("month");
   const [settingsTab, setSettingsTab] = useState<"passwords" | "teachers" | "students" | "holidays" | "zones">("passwords");
   const [showLogin, setShowLogin] = useState(false);
   const [inspections, setInspections] = useState<InspectionRecord[]>([]);
@@ -1260,13 +1261,13 @@ export default function App() {
               <CouncilActivity46 inspections={inspections} />
             )}
             {user.role === "admin" && activeTab === "eval46" && (
-              <div className="mx-auto mb-4 grid max-w-lg grid-cols-3 gap-1 rounded-2xl border border-emerald-100 bg-white p-1 shadow-sm">
-                {([["month", "คะแนนเดือน"], ["cert", "เกียรติบัตร"], ["eval", "ผลประเมิน"]] as const).map(([k, label]) => (
+              <div className="mx-auto mb-4 grid max-w-xl grid-cols-4 gap-1 rounded-2xl border border-emerald-100 bg-white p-1 shadow-sm">
+                {([["month", "คะแนนเดือน"], ["absent", "ขาดเวร"], ["cert", "เกียรติบัตร"], ["eval", "ผลประเมิน"]] as const).map(([k, label]) => (
                   <button
                     key={k}
                     type="button"
                     onClick={() => setEvalTab(k)}
-                    className={`rounded-xl px-3 py-2 text-sm font-bold transition ${evalTab === k ? "nav-3d-active" : "text-slate-500"}`}
+                    className={`rounded-xl px-1 py-2 text-xs font-bold transition sm:px-3 sm:text-sm ${evalTab === k ? "nav-3d-active" : "text-slate-500"}`}
                   >
                     {label}
                   </button>
@@ -1279,6 +1280,7 @@ export default function App() {
             {user.role === "admin" && activeTab === "eval46" && evalTab === "month" && (
               <MonthlyScore46 inspections={inspections} adminScoring />
             )}
+            {user.role === "admin" && activeTab === "eval46" && evalTab === "absent" && <AbsenceReport46 />}
             {user.role === "admin" && activeTab === "eval46" && evalTab === "cert" && (
               <Certificates46 inspections={inspections} schoolLogo={schoolLogo} />
             )}

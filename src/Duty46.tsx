@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { formatDateKey, parseLocalDate, thaiShortDate } from "./date-utils";
 import { CACHED_ZONES_RAW, fullGradeName, refreshZones, ZONE_GRADES, ZONES } from "./zones";
-import { CardHead } from "./ui3d";
+import { CardHead, Char } from "./ui3d";
 import type { TeacherScore46 } from "./monthly46";
 import TeacherScorePanel from "./TeacherScore46";
 import MonthlyScore46 from "./MonthlyScore46";
@@ -354,8 +354,166 @@ const currentCouncilId = () => {
 export const saveAttendance46 = (date: string, zoneId: number, v: { total: number; absentIds: string[] }) =>
   api46("saveAttendance46", { date, zoneId, total: v.total, absentIds: v.absentIds, councilId: currentCouncilId() }).then(() => invalidate46());
 /** ครูประเมินเขตเวร (4 ข้อ ข้อละ 0-2) */
-export const saveTeacherScore46 = (date: string, zoneId: number, items: number[], note: string) =>
-  api46("saveTeacherScore46", { date, zoneId, items, note }).then(() => invalidate46());
+export const saveTeacherScore46 = (date: string, zoneId: number, items: number[], note: string, forTeacherId?: string) =>
+  api46("saveTeacherScore46", { date, zoneId, items, note, ...(forTeacherId ? { forTeacherId } : {}) }).then(() => invalidate46());
+/** แอดมินลบคะแนนที่ครูให้ (กรณีกดผิด) */
+export const deleteTeacherScore46 = (date: string, zoneId: number, teacherId: string) =>
+  api46("deleteTeacherScore46", { date, zoneId, teacherId }).then(() => invalidate46());
+
+/** ชื่อนักเรียนจากเลขประจำตัว */
+export const studentName = (data: Data46, id: string) => {
+  const st = (data.students ?? []).find((x) => x.id === id);
+  return st ? `${st.prefix || ""}${st.first} ${st.last}`.trim() : `เลขที่ ${id}`;
+};
+
+/** รายชื่อคนที่ขาดเวรในช่วงวัน (รวมทุกวัน) → [{id, name, grade, dates[]}] เรียงขาดมากไปน้อย */
+export const absentSummary = (data: Data46, from: string, to: string, zoneId?: number) => {
+  const map = new Map<string, { id: string; name: string; grade: string; dates: string[] }>();
+  data.attendance
+    .filter((a) => a.date >= from && a.date <= to && (zoneId === undefined || a.zoneId === zoneId))
+    .forEach((a) =>
+      a.absentIds.forEach((id) => {
+        const st = (data.students ?? []).find((x) => x.id === id);
+        const cur = map.get(id) || { id, name: studentName(data, id), grade: st?.grade || ZONE_GRADES[a.zoneId - 1] || "", dates: [] };
+        if (!cur.dates.includes(a.date)) cur.dates.push(a.date);
+        map.set(id, cur);
+      })
+    );
+  return [...map.values()].map((x) => ({ ...x, dates: x.dates.sort() })).sort((a, b) => b.dates.length - a.dates.length || a.name.localeCompare(b.name, "th"));
+};
+
+const thaiDay = (key: string) => {
+  const d = parseLocalDate(key);
+  return `วัน${DAY_NAMES[d.getDay()]}ที่ ${thaiDate(key)}`;
+};
+
+/** หัวหน้าเพจของครู/ผอ.: กล่องไล่สี พร้อมตัวการ์ตูนยืนชิดขอบล่างขวา */
+function StaffHero({
+  char,
+  kicker,
+  title,
+  chips,
+  tone = "emerald",
+}: {
+  char: "teacher" | "director";
+  kicker: string;
+  title: string;
+  chips: React.ReactNode;
+  tone?: "emerald" | "orange";
+}) {
+  const bg = tone === "orange" ? "from-orange-500 via-amber-500 to-yellow-400" : "from-emerald-600 via-emerald-500 to-teal-400";
+  return (
+    <section className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${bg} min-h-[150px] p-5 pr-32 text-white sm:min-h-[172px] shadow-[0_18px_36px_-22px_rgba(4,120,87,0.8)] sm:pr-44`}>
+      <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-44 w-44 rounded-full bg-white/15" />
+      <span aria-hidden="true" className="pointer-events-none absolute -bottom-16 right-20 h-40 w-40 rounded-full bg-white/10" />
+      <p className="relative text-sm font-semibold text-white/85">{kicker}</p>
+      <h2 className="relative mt-0.5 text-xl font-bold leading-snug sm:text-2xl">
+        {/* ไม่ให้ตัดบรรทัดกลางชื่อ/นามสกุล */}
+        {title.split(" ").map((w, i) => (
+          <span key={i} className="inline-block whitespace-nowrap">
+            {w}
+            {"\u00a0"}
+          </span>
+        ))}
+      </h2>
+      <div className="relative mt-3 flex flex-wrap gap-1.5">{chips}</div>
+      <Char name={char} className="absolute bottom-0 right-3 h-[128px] w-auto sm:right-8 sm:h-[150px]" />
+    </section>
+  );
+}
+
+const Chip = ({ children, strong = false }: { children: React.ReactNode; strong?: boolean }) => (
+  <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${strong ? "bg-white text-emerald-700 shadow-sm" : "bg-white/20 text-white ring-1 ring-white/30"}`}>
+    {children}
+  </span>
+);
+
+/** รายชื่อคนขาดเวร (ใช้ในการ์ดครูประจำชั้น และหน้าแอดมิน) */
+export function AbsentList({ rows, empty }: { rows: ReturnType<typeof absentSummary>; empty: string }) {
+  if (!rows.length) return <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">{empty}</p>;
+  return (
+    <ul className="divide-y divide-rose-100 overflow-hidden rounded-xl border border-rose-100">
+      {rows.map((r) => (
+        <li key={r.id} className="flex items-center gap-2 bg-white px-3 py-2 text-sm">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-semibold">{r.name}</span>
+            <span className="block truncate text-xs text-slate-500">{r.dates.map((d) => thaiDate(d)).join(", ")}</span>
+          </span>
+          <span className="shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-700">ขาด {r.dates.length} ครั้ง</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** แอดมิน: ใครขาดเวรบ้าง รายวัน แยกตามห้อง + สรุปขาดบ่อยทั้งเดือน */
+export function AbsenceReport46() {
+  const { data, error } = useData46();
+  const today = todayKey();
+  const dates = useMemo(() => [...new Set((data?.attendance ?? []).map((a) => a.date))].filter((d) => d <= today).sort().reverse(), [data, today]);
+  const [day, setDay] = useState("");
+  const sel = day || dates[0] || today;
+  if (error) return <p className={card}>โหลดข้อมูลไม่สำเร็จ: {error}</p>;
+  if (!data) return <p className={card}>กำลังโหลดข้อมูล...</p>;
+  const monthFrom = `${sel.slice(0, 7)}-01`;
+  const monthRows = absentSummary(data, monthFrom, `${sel.slice(0, 7)}-31`);
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      <section className={card}>
+        <h2 className="mb-1 flex items-center gap-2 text-lg font-bold">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100"><UserCheck className="h-5 w-5 text-rose-600" /></span>
+          ใครขาดเวรบ้าง
+        </h2>
+        <p className="mb-3 text-xs text-slate-500">จากการเช็กชื่อของสภานักเรียนตอนบันทึกผลตรวจ</p>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <input type="date" value={sel} max={today} onChange={(e) => setDay(e.target.value)} className="min-w-0 rounded-xl border border-emerald-200 p-2 text-sm" />
+          <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-1">
+            {dates.slice(0, 7).map((d) => (
+              <button key={d} type="button" onClick={() => setDay(d)} className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${d === sel ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"}`}>
+                {thaiDate(d)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="mb-2 text-sm font-bold text-slate-700">{thaiDay(sel)}</p>
+        <div className="space-y-2">
+          {ZONE_GRADES.map((g, i) => {
+            const zone = i + 1;
+            const rec = data.attendance.find((a) => a.date === sel && a.zoneId === zone);
+            return (
+              <div key={g} className={`rounded-2xl border p-3 ${!rec ? "border-slate-100 bg-slate-50" : rec.absentIds.length ? "border-rose-100 bg-rose-50/40" : "border-emerald-100 bg-emerald-50/40"}`}>
+                <div className="flex items-center gap-2">
+                  <span className="shrink-0 rounded-lg bg-white px-2 py-0.5 text-xs font-bold text-emerald-700 shadow-sm">เขต {zone}</span>
+                  <span className="font-bold">{g}</span>
+                  <span className="ml-auto shrink-0 text-xs font-semibold text-slate-500">
+                    {!rec ? "ยังไม่เช็กชื่อ" : `มา ${rec.present}/${rec.total} คน`}
+                  </span>
+                </div>
+                {rec && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {rec.absentIds.length ? (
+                      rec.absentIds.map((id) => (
+                        <span key={id} className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">
+                          {studentName(data, id)}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs font-semibold text-emerald-700">มาครบทุกคน</span>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      <section className={card}>
+        <h3 className="mb-2 font-bold">ขาดเวรบ่อย · {parseLocalDate(sel).toLocaleDateString("th-TH", { month: "short", year: "numeric" })}</h3>
+        <AbsentList rows={monthRows} empty="เดือนนี้ยังไม่มีใครขาดเวร" />
+      </section>
+    </div>
+  );
+}
 /** บันทึกว่าใครเป็นคนส่งผลตรวจรายการนี้ (ใช้ดูว่าสภาแต่ละกลุ่มตรวจจริงกี่ครั้ง) */
 export const logInspection46 = (inspectionId: string, date: string, zoneId: number) =>
   api46("logInspection46", { inspectionId, date, zoneId, councilId: currentCouncilId() }).then(() => invalidate46());
@@ -646,15 +804,23 @@ function TeacherHome({ data, me, inspections }: { data: Data46; me: Teacher46; i
   };
   return (
     <>
-      <section className={`${card} relative overflow-hidden border-t-4 border-t-blue-500`}>
-        <CardHead char="teacher" className="mb-2">
-        <h2 className="flex items-center gap-2 text-lg font-bold">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100"><ClipboardCheck className="h-5 w-5 text-blue-600" /></span> ครูเวรประจำวัน
-        </h2>
-        </CardHead>
-        {onDuty ? (
+      <StaffHero
+        char="teacher"
+        kicker={thaiDay(today)}
+        title={`สวัสดี ${me.name}`}
+        chips={
+          <>
+            {onDuty ? <Chip strong>วันนี้เป็นครูเวร</Chip> : nextDuty ? <Chip>เวรถัดไป วัน{DAY_NAMES[parseLocalDate(nextDuty).getDay()]} {thaiDate(nextDuty)}</Chip> : null}
+            {me.homeroom.length > 0 && <Chip>ครูประจำชั้น {me.homeroom.join(", ")}</Chip>}
+          </>
+        }
+      />
+      {onDuty && (
+        <section className={`${card} border-t-4 border-t-blue-500`}>
+          <h2 className="mb-2 flex items-center gap-2 text-lg font-bold">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100"><ClipboardCheck className="h-5 w-5 text-blue-600" /></span> ครูเวรประจำวัน
+          </h2>
           <div className="space-y-3">
-            <p className="font-semibold">วันนี้ (วัน{dayName}) ครูเป็นครูเวร</p>
             <ZoneTodayGrid inspections={inspections} date={today} />
             <p className="text-xs text-slate-500">เขตสีเหลืองยังไม่มีพี่สภาตรวจ ครูช่วยเตือนพี่สภาได้</p>
             {done ? (
@@ -677,13 +843,9 @@ function TeacherHome({ data, me, inspections }: { data: Data46; me: Teacher46; i
               </>
             )}
           </div>
-        ) : (
-          <p className="text-slate-600">
-            วันนี้ครูไม่ได้เป็นครูเวร{nextDuty ? ` · เวรครั้งถัดไป วัน${DAY_NAMES[parseLocalDate(nextDuty).getDay()]}ที่ ${thaiDate(nextDuty)}` : ""}
-          </p>
-        )}
-        {msg && <p className="mt-2 text-sm text-emerald-700">{msg}</p>}
-      </section>
+          {msg && <p className="mt-2 text-sm text-emerald-700">{msg}</p>}
+        </section>
+      )}
       <TeacherScorePanel data={data} meId={me.id} blockedGrades={me.homeroom} highlight={onDuty} />
       {me.homeroom.map((g) => (
         <HomeroomCard key={g} grade={g} week={week} data={data} me={me} inspections={inspections} />
@@ -727,6 +889,14 @@ function HomeroomCard({ grade, week, data, me, inspections }: { grade: string; w
           <div className="text-xs text-slate-500">มาทำเวร ({att.length} วันที่เช็กชื่อ)</div>
         </div>
       </div>
+      <div className="mb-3">
+        <p className="mb-1.5 text-sm font-bold text-slate-700">นักเรียนที่ขาดเวรสัปดาห์นี้</p>
+        {att.length ? (
+          <AbsentList rows={absentSummary(data, week, end, zone)} empty="มาทำเวรครบทุกคน" />
+        ) : (
+          <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-500">ยังไม่มีการเช็กชื่อสัปดาห์นี้</p>
+        )}
+      </div>
       {acked ? (
         <p className="flex items-center gap-2 rounded-xl bg-violet-50 p-3 font-bold text-violet-700">
           <CheckCircle className="h-5 w-5" /> รับทราบผลสัปดาห์นี้แล้ว
@@ -764,13 +934,19 @@ function DirectorHome({ data, inspections }: { data: Data46; inspections: Inspec
   };
   return (
     <>
-      <section className={`${card} relative overflow-hidden border-t-4 border-t-orange-500`}>
-        <CardHead char="director" className="mb-3">
-        <h2 className="mb-1 flex items-center gap-2 text-lg font-bold">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-100"><CalendarDays className="h-5 w-5 text-orange-600" /></span> สรุปสัปดาห์นี้
-        </h2>
-        <p className="text-xs text-slate-500">สัปดาห์เริ่ม {thaiDate(week)}</p>
-        </CardHead>
+      <StaffHero
+        char="director"
+        tone="orange"
+        kicker={thaiDay(today)}
+        title="สรุปเวรทำความสะอาดสัปดาห์นี้"
+        chips={
+          <>
+            <Chip strong>สัปดาห์เริ่ม {thaiDate(week)}</Chip>
+            <Chip>{acked ? "ผอ. ดูแล้ว" : "ยังไม่ได้กดดูแล้ว"}</Chip>
+          </>
+        }
+      />
+      <section className={`${card} border-t-4 border-t-orange-500`}>
         <div className="mb-3 grid grid-cols-2 gap-3 text-center">
           <div className="rounded-2xl bg-orange-50 p-3">
             <div className="text-3xl font-bold text-orange-700">{pct(checked, days.length * ZONE_GRADES.length) ?? "-"}%</div>

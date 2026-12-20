@@ -5,7 +5,7 @@
 import React, { useMemo, useState } from "react";
 import { Award, CalendarRange, Info, TrendingUp, Trophy } from "lucide-react";
 import { schoolDays, todayKey, useData46, type Inspection46 } from "./Duty46";
-import TeacherScorePanel from "./TeacherScore46";
+import TeacherScorePanel, { TeacherScoreAdmin } from "./TeacherScore46";
 import {
   computeMonthly,
   minDaysFor,
@@ -174,6 +174,7 @@ export default function MonthlyScore46({ inspections, adminScoring = false }: { 
           </ul>
         )}
       </section>
+      {adminScoring && <TeacherScoreAdmin data={data} month={month} />}
     </div>
   );
 }

@@ -5,7 +5,7 @@
  */
 import React, { useMemo, useState } from "react";
 import { CheckCircle, ClipboardList, Save } from "lucide-react";
-import { saveTeacherScore46, todayKey, ZONE_GRADES, type Data46 } from "./Duty46";
+import { deleteTeacherScore46, saveTeacherScore46, todayKey, ZONE_GRADES, type Data46 } from "./Duty46";
 import { TEACHER_ITEMS, TEACHER_MAX } from "./monthly46";
 
 const LEVELS = [
@@ -153,6 +153,128 @@ export default function TeacherScorePanel({
         </div>
       )}
       {msg && <p className={`mt-2 rounded-lg p-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{msg.text}</p>}
+    </section>
+  );
+}
+
+/**
+ * แอดมิน: ดู/แก้/ลบ คะแนนที่ครูให้ในเดือนที่เลือก (กรณีครูกดผิด)
+ * แก้แล้วยังเป็นคะแนนของครูคนเดิม (ไม่ได้กลายเป็นคะแนนของแอดมิน)
+ */
+export function TeacherScoreAdmin({ data, month }: { data: Data46; month: string }) {
+  const rows = useMemo(
+    () =>
+      (data.teacherScores ?? [])
+        .filter((s) => s.date.startsWith(month))
+        .sort((a, b) => b.date.localeCompare(a.date) || a.zoneId - b.zoneId),
+    [data.teacherScores, month]
+  );
+  const [open, setOpen] = useState("");
+  const [items, setItems] = useState<number[]>([]);
+  const [confirmDel, setConfirmDel] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const nameOf = (id: string) => data.teachers.find((t) => t.id === id)?.name || (id === "admin" ? "แอดมิน" : id);
+  const keyOf = (s: { date: string; zoneId: number; teacherId: string }) => `${s.date}_${s.zoneId}_${s.teacherId}`;
+  const run = async (fn: () => Promise<unknown>, ok: string) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await fn();
+      setMsg({ ok: true, text: ok });
+      setOpen("");
+      setConfirmDel("");
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : "ทำรายการไม่สำเร็จ" });
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section className="rounded-3xl border border-emerald-100 bg-white p-4 shadow-sm sm:p-5">
+      <h3 className="mb-1 flex items-center gap-2 text-lg font-bold">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-100">
+          <ClipboardList className="h-5 w-5 text-teal-600" />
+        </span>
+        คะแนนที่ครูให้เดือนนี้
+      </h3>
+      <p className="mb-3 text-xs text-slate-500">ถ้าครูกดผิด แอดมินแตะแถวเพื่อแก้หรือลบได้</p>
+      {msg && <p className={`mb-2 rounded-xl px-3 py-2 text-sm font-semibold ${msg.ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{msg.text}</p>}
+      {rows.length === 0 ? (
+        <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">ยังไม่มีครูให้คะแนนในเดือนนี้</p>
+      ) : (
+        <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
+          {rows.map((s) => {
+            const k = keyOf(s);
+            const isOpen = open === k;
+            return (
+              <div key={k} className={isOpen ? "bg-teal-50/40" : "bg-white"}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(isOpen ? "" : k);
+                    setItems(s.items.length === 4 ? s.items.map((n) => Number(n)) : [0, 0, 0, 0]);
+                    setConfirmDel("");
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-2 px-3 py-2 text-left text-sm"
+                >
+                  <span className="w-[4.5rem] shrink-0 text-xs text-slate-500">{s.date.slice(8, 10)}/{s.date.slice(5, 7)}</span>
+                  <span className="shrink-0 rounded-md bg-emerald-50 px-1.5 text-xs font-bold text-emerald-700">เขต {s.zoneId}</span>
+                  <span className="min-w-0 flex-1 truncate">{nameOf(s.teacherId)}</span>
+                  <span className="shrink-0 font-bold">{s.total}/{TEACHER_MAX}</span>
+                  <span className="shrink-0 text-xs text-emerald-700">{isOpen ? "ปิด" : "แก้"}</span>
+                </button>
+                {isOpen && (
+                  <div className="space-y-2 border-t border-teal-100 p-3">
+                    {TEACHER_ITEMS.map((label, i) => (
+                      <div key={label}>
+                        <div className="mb-1 text-xs font-semibold text-slate-600">{i + 1}. {label}</div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {LEVELS.map((lv) => (
+                            <button
+                              key={lv.v}
+                              type="button"
+                              onClick={() => setItems((a) => a.map((x, j) => (j === i ? lv.v : x)))}
+                              className={`min-h-[40px] rounded-xl border-2 text-xs font-bold ${items[i] === lv.v ? lv.on : "border-slate-200 bg-white text-slate-500"}`}
+                            >
+                              {lv.label} ({lv.v})
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                    {s.note && <p className="text-xs text-slate-500">ข้อสังเกต: {s.note}</p>}
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => run(() => saveTeacherScore46(s.date, s.zoneId, items, s.note || "", s.teacherId), "แก้คะแนนแล้ว")}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 font-bold text-white disabled:opacity-50"
+                      >
+                        <Save className="h-4 w-4" /> บันทึกการแก้ไข
+                      </button>
+                      {confirmDel === k ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => run(() => deleteTeacherScore46(s.date, s.zoneId, s.teacherId), "ลบคะแนนแล้ว")}
+                          className="rounded-xl bg-red-600 px-4 py-2.5 font-bold text-white disabled:opacity-50"
+                        >
+                          ยืนยันลบ
+                        </button>
+                      ) : (
+                        <button type="button" onClick={() => setConfirmDel(k)} className="rounded-xl border border-red-200 bg-white px-4 py-2.5 font-bold text-red-600">
+                          ลบ
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
