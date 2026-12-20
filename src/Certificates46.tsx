@@ -1,6 +1,6 @@
 /**
  * เกียรติบัตร โครงงานคุณธรรม 4+6 (ไม่มีธงเขียว)
- * - ทุกสัปดาห์: บัตรชมเชย "เขตใสปิ๊งประจำสัปดาห์" (ครึ่ง A4 พิมพ์ได้ 2 ใบต่อแผ่น ไม่ต้องให้ ผอ. เซ็น)
+ * - ทุกสัปดาห์: ใบประกาศชมเชย "เขตใสปิ๊งประจำสัปดาห์" (ครึ่ง A4 พิมพ์ได้ 2 ใบต่อแผ่น ไม่ต้องให้ ผอ. เซ็น)
  * - สิ้นภาคเรียน: เกียรติบัตร A4 แนวนอน มีเลขที่และลายเซ็น ผอ.
  *   1) ห้องเรียนสะอาดดีเยี่ยม อันดับ 1-3  2) ห้องมาทำเวรสม่ำเสมอ (90% ขึ้นไป)
  *   3) ห้องพัฒนาดีเด่น (เทียบภาคเรียนที่ 1)  4) สภานักเรียนตรวจเวรดีเด่น (ตรวจเอง 80% ขึ้นไป)
@@ -38,6 +38,7 @@ const fullGrade = (g: string) =>
 function Ribbon({ text }: { text: string }) {
   // id ไม่ซ้ำกันในแต่ละใบ (ถ้าซ้ำ ตอนพิมพ์สีโบว์จะหาย)
   const u = useId().replace(/:/g, "");
+  const long = text.length > 11;
   return (
     <div className="cert46-ribbon">
       <svg viewBox="0 0 600 130" preserveAspectRatio="none" aria-hidden="true">
@@ -56,14 +57,20 @@ function Ribbon({ text }: { text: string }) {
             <stop offset="1" stopColor="#f2cf5b" />
           </linearGradient>
         </defs>
-        <path d="M8 52 L92 46 L92 116 L8 120 L34 86 Z" fill={`url(#c46d${u})`} stroke={`url(#c46gold${u})`} strokeWidth="5" strokeLinejoin="round" />
-        <path d="M592 52 L508 46 L508 116 L592 120 L566 86 Z" fill={`url(#c46d${u})`} stroke={`url(#c46gold${u})`} strokeWidth="5" strokeLinejoin="round" />
-        <path d="M70 100 L92 116 L92 96 Z" fill="#053d22" />
-        <path d="M530 100 L508 116 L508 96 Z" fill="#053d22" />
-        <path d="M70 34 Q300 4 530 34 L530 100 Q300 70 70 100 Z" fill={`url(#c46g${u})`} stroke={`url(#c46gold${u})`} strokeWidth="5" strokeLinejoin="round" />
-        <path d="M86 44 Q300 16 514 44" fill="none" stroke="#f7dc7a" strokeOpacity="0.55" strokeWidth="2" />
+        <path d="M8 60 L92 54 L92 122 L8 126 L34 93 Z" fill={`url(#c46d${u})`} stroke={`url(#c46gold${u})`} strokeWidth="5" strokeLinejoin="round" />
+        <path d="M592 60 L508 54 L508 122 L592 126 L566 93 Z" fill={`url(#c46d${u})`} stroke={`url(#c46gold${u})`} strokeWidth="5" strokeLinejoin="round" />
+        <path d="M70 106 L92 122 L92 102 Z" fill="#053d22" />
+        <path d="M530 106 L508 122 L508 102 Z" fill="#053d22" />
+        <path d="M70 40 Q300 -4 530 40 L530 106 Q300 62 70 106 Z" fill={`url(#c46g${u})`} stroke={`url(#c46gold${u})`} strokeWidth="5" strokeLinejoin="round" />
+        {/* เส้นโค้งกลางแถบโบว์ ให้ตัวหนังสือโค้งตามโบว์ */}
+        <path id={`c46p${u}`} d="M40 94 Q300 46 560 94" fill="none" />
+        <text fontFamily="Sarabun, sans-serif" fontWeight={800} fontSize={long ? 38 : 44} letterSpacing={long ? 1 : 3} textAnchor="middle" fill="#000" fillOpacity="0.28" transform="translate(0 2.5)">
+          <textPath href={`#c46p${u}`} startOffset="50%">{text}</textPath>
+        </text>
+        <text fontFamily="Sarabun, sans-serif" fontWeight={800} fontSize={long ? 38 : 44} letterSpacing={long ? 1 : 3} textAnchor="middle" fill="#fff">
+          <textPath href={`#c46p${u}`} startOffset="50%">{text}</textPath>
+        </text>
       </svg>
-      <span>{text}</span>
     </div>
   );
 }
@@ -129,7 +136,7 @@ function CertCard({
   return (
     <div className="cert46-card" data-kind={c.kind}>
       <img src={FRAME} alt="" className="cert46-frame" />
-      <Ribbon text={weekly ? "บัตรชมเชย" : "เกียรติบัตร"} />
+      <Ribbon text={weekly ? "ใบประกาศชมเชย" : "เกียรติบัตร"} />
       {!weekly && no && <div className="cert46-no">ที่ {no}</div>}
       <div className="cert46-body">
         {logo && <img src={logo} alt="" className="cert46-logo" />}
@@ -411,7 +418,7 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
       <div className={card}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-lg font-bold">1. บัตรชมเชยเขตใสปิ๊ง (ทุกวันจันทร์)</h3>
+            <h3 className="text-lg font-bold">1. ใบประกาศชมเชยเขตใสปิ๊ง (ทุกวันจันทร์)</h3>
             <p className="text-xs text-slate-500">ครึ่ง A4 พิมพ์ได้แผ่นละ 2 ใบ ไม่ต้องให้ ผอ. เซ็น พี่สภามอบหน้าเสาธงได้เลย</p>
           </div>
           <label className="text-sm">
@@ -421,7 +428,7 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
         </div>
         {renderList(weekly)}
         <button type="button" onClick={() => doPrint("weekly")} disabled={!weekly.some((x) => x.c.include)} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 font-bold text-white disabled:opacity-50 sm:w-auto">
-          <Printer className="h-5 w-5" /> พิมพ์บัตรชมเชย
+          <Printer className="h-5 w-5" /> พิมพ์ใบประกาศชมเชย
         </button>
       </div>
 
