@@ -24,6 +24,7 @@ import {
   Users,
 } from "lucide-react";
 import { formatDateKey, parseLocalDate, thaiShortDate } from "./date-utils";
+import { CACHED_ZONES_RAW, fullGradeName, refreshZones, ZONE_GRADES, ZONES } from "./zones";
 import { CardHead } from "./ui3d";
 import type { TeacherScore46 } from "./monthly46";
 import TeacherScorePanel from "./TeacherScore46";
@@ -34,7 +35,7 @@ export const API_URL = SCHOOL_API_URL;
 const SESSION_KEY = "cleaning_server_session";
 const TEACHER_PICK_KEY = "duty46_teacher_id";
 
-export const ZONE_GRADES = ["ป.1", "ป.2", "ป.3", "ป.4", "ป.5", "ป.6", "ม.1", "ม.2", "ม.3"];
+export { ZONE_GRADES };
 const DAY_NAMES = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 const TARGET = 80;
 // เริ่มโครงงานตามแบบรายงาน กสศ.
@@ -393,7 +394,7 @@ export const computeIndicators = (
 
   const insp = latestByDayZone(inspections, from, to);
   const scorePct = insp.length ? Math.round((insp.reduce((s, i) => s + (Number(i.score) || 0), 0) / (insp.length * 3)) * 100) : null;
-  const coverage = pct(insp.filter((i) => days.includes(formatDateKey(i.date))).length, days.length * 9);
+  const coverage = pct(insp.filter((i) => days.includes(formatDateKey(i.date))).length, days.length * ZONE_GRADES.length);
 
   let dutyDue = 0;
   let dutyDone = 0;
@@ -426,7 +427,7 @@ export const computeIndicators = (
     coverage,
     rows: [
       { project: "นักเรียน", label: "นักเรียนช่วยกันทำเวรทุกเช้า (จากการเช็กชื่อของสภา)", value: attPct, detail: `${att.length} ครั้งที่เช็กชื่อ` },
-      { project: "นักเรียน", label: "9 เขตได้คะแนนตรวจเวรเฉลี่ย", value: scorePct, detail: `${insp.length} ผลตรวจ` },
+      { project: "นักเรียน", label: `${ZONE_GRADES.length} เขตได้คะแนนตรวจเวรเฉลี่ย`, value: scorePct, detail: `${insp.length} ผลตรวจ` },
       { project: "ครู", label: "ครูเวรมาดูแลการทำเวรตามตาราง", value: pct(dutyDone, dutyDue), detail: `${dutyDone}/${dutyDue} วันเวร` },
       { project: "ครู", label: "ครูประจำชั้นติดตามผลตรวจเวรทุกสัปดาห์", value: pct(ackDone, ackDue), detail: `${ackDone}/${ackDue} ครั้ง` },
       { project: "ผอ.", label: "ผู้บริหารติดตามผลตรวจเวรรายสัปดาห์", value: pct(dirDone, weeks.length), detail: `${dirDone}/${weeks.length} สัปดาห์` },
@@ -772,7 +773,7 @@ function DirectorHome({ data, inspections }: { data: Data46; inspections: Inspec
         </CardHead>
         <div className="mb-3 grid grid-cols-2 gap-3 text-center">
           <div className="rounded-2xl bg-orange-50 p-3">
-            <div className="text-3xl font-bold text-orange-700">{pct(checked, days.length * 9) ?? "-"}%</div>
+            <div className="text-3xl font-bold text-orange-700">{pct(checked, days.length * ZONE_GRADES.length) ?? "-"}%</div>
             <div className="text-xs text-slate-500">สภาตรวจครอบคลุม</div>
           </div>
           <div className="rounded-2xl bg-orange-50 p-3">
@@ -872,7 +873,7 @@ export function MondayAnnounce46({ inspections }: { inspections: Inspection46[] 
 }
 
 // ---------------------------------------------------------------- แอดมิน: จัดการข้อมูล
-export type TableKey = "students" | "teachers" | "holidays";
+export type TableKey = "students" | "teachers" | "holidays" | "zones";
 const COLUMNS: Record<TableKey, Array<{ key: string; label: string; width?: string }>> = {
   students: [
     { key: "StudentID", label: "เลขประจำตัว", width: "6rem" },
@@ -889,6 +890,13 @@ const COLUMNS: Record<TableKey, Array<{ key: string; label: string; width?: stri
     { key: "DutyDays", label: "วันเวร", width: "7rem" },
     { key: "Role", label: "บทบาท", width: "6rem" },
   ],
+  zones: [
+    { key: "ZoneID", label: "เขตที่", width: "4rem" },
+    { key: "Grade", label: "ชั้นที่รับผิดชอบ เช่น ป.1", width: "6rem" },
+    { key: "Area", label: "พื้นที่ (สรุปสั้น ๆ)" },
+    { key: "Spots", label: "จุดที่ต้องตรวจ (คั่นด้วย | )" },
+    { key: "Toilet", label: "ห้องน้ำที่ดูแล" },
+  ],
   holidays: [
     { key: "Date", label: "วันที่ (ปปปป-ดด-วว)", width: "9rem" },
     { key: "Name", label: "ชื่อวันหยุด" },
@@ -896,6 +904,20 @@ const COLUMNS: Record<TableKey, Array<{ key: string; label: string; width?: stri
   ],
 };
 type Row = Record<string, string>;
+
+/** ตรวจตารางเขตก่อนบันทึก คืนข้อความปัญหา (ถ้ามี) */
+export const zoneRowsProblem = (rows: Row[]): string => {
+  if (!rows.length) return "ต้องมีอย่างน้อย 1 เขต";
+  const ids = rows.map((r) => Number(r.ZoneID));
+  if (ids.some((n) => !Number.isInteger(n) || n < 1)) return "เลขเขตต้องเป็นตัวเลข 1 ขึ้นไป";
+  if (new Set(ids).size !== ids.length) return "เลขเขตซ้ำกัน";
+  const sorted = [...ids].sort((a, b) => a - b);
+  if (sorted.some((n, i) => n !== i + 1)) return "เลขเขตต้องเรียงต่อกัน 1, 2, 3… ไม่ข้าม";
+  const grades = rows.map((r) => String(r.Grade || "").trim());
+  if (grades.some((g) => !g)) return "กรุณาใส่ชั้นของทุกเขต";
+  if (new Set(grades).size !== grades.length) return "ชั้นซ้ำกัน (1 ชั้นต่อ 1 เขต)";
+  return "";
+};
 
 const toRows = (data: Data46, table: TableKey): Row[] => {
   if (table === "students")
@@ -916,6 +938,8 @@ const toRows = (data: Data46, table: TableKey): Row[] => {
       DutyDays: t.dutyDays.join(","),
       Role: t.role,
     }));
+  if (table === "zones")
+    return ZONES.map((z) => ({ ZoneID: String(z.id), Grade: z.class, Area: z.desc, Spots: z.spots.join(" | "), Toilet: z.toilet }));
   return data.holidays.map((h) => ({ Date: h.date, Name: h.name, Note: h.note ?? "" }));
 };
 
@@ -943,9 +967,22 @@ export function AdminData46({ initialTable = "teachers", hideTabs = false }: { i
       const clean = rows
         .filter((r) => Object.values(r).some((v) => String(v).trim()))
         .map((r) => (table === "students" ? { ...r, ZoneID: String(ZONE_GRADES.indexOf(r.Grade) + 1 || "") } : r));
+      if (table === "zones") {
+        const problem = zoneRowsProblem(clean);
+        if (problem) throw new Error(problem);
+        clean.forEach((r) => {
+          r.ZoneID = String(Number(r.ZoneID));
+          r.Grade = String(r.Grade || "").trim();
+          r.FullGrade = fullGradeName(r.Grade);
+        });
+      }
       await api46("saveTable46", { table, rows: clean });
       setMsg("บันทึกแล้ว");
       invalidate46();
+      if (table === "zones") {
+        setMsg("บันทึกแล้ว กำลังโหลดหน้าใหม่เพื่อใช้เขตพื้นที่ล่าสุด...");
+        if (await refreshZones(API_URL, CACHED_ZONES_RAW)) window.location.reload();
+      }
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
     }
@@ -967,7 +1004,7 @@ export function AdminData46({ initialTable = "teachers", hideTabs = false }: { i
     <div className="mx-auto max-w-5xl space-y-4">
       <div className={card}>
         <h2 className="mb-3 flex items-center gap-2 text-xl font-bold">
-          <Database className="text-emerald-600" /> {hideTabs ? (table === "teachers" ? "ครูและวันเวร" : table === "students" ? "รายชื่อนักเรียน" : "วันหยุด") : "จัดการข้อมูล"}
+          <Database className="text-emerald-600" /> {hideTabs ? (table === "teachers" ? "ครูและวันเวร" : table === "students" ? "รายชื่อนักเรียน" : table === "zones" ? "เขตพื้นที่รับผิดชอบ" : "วันหยุด") : "จัดการข้อมูล"}
         </h2>
         <div className={`mb-3 flex flex-wrap gap-2 ${hideTabs ? "hidden" : ""}`}>
           {(["teachers", "students", "holidays"] as TableKey[]).map((t) => (
@@ -985,6 +1022,7 @@ export function AdminData46({ initialTable = "teachers", hideTabs = false }: { i
           {table === "teachers" && "วันเวรพิมพ์ชื่อวัน เช่น จันทร์ หรือ จันทร์,พุธ"}
           {table === "students" && "นักเรียนที่ย้ายออก ให้เอาติ๊ก \"ยังเรียนอยู่\" ออกแทนการลบ ข้อมูลเก่าจะไม่หาย · เขตคำนวณจากชั้นให้เอง · แก้เสร็จแล้วกด บันทึก"}
           {table === "holidays" && "วันหยุดจะไม่ถูกนับว่า \"ไม่ได้ตรวจ\" ในปฏิทินและผลการประเมิน"}
+          {table === "zones" && "เพิ่ม/ลดเขตได้ตามจำนวนชั้นของโรงเรียน · เลขเขตเรียง 1, 2, 3… ไม่ซ้ำ · 1 ชั้นต่อ 1 เขต · นักเรียนจะถูกจัดเขตตามชั้นให้เอง · ผลตรวจเก่าไม่หาย"}
         </p>
         {table === "students" && (
           <div className="mb-2 flex flex-wrap gap-1.5">
@@ -1038,6 +1076,13 @@ export function AdminData46({ initialTable = "teachers", hideTabs = false }: { i
                       </span>
                     </>
                   )}
+                  {table === "zones" && (
+                    <>
+                      <span className="shrink-0 rounded-md bg-emerald-50 px-1.5 text-xs font-bold text-emerald-700">เขต {r.ZoneID || "?"}</span>
+                      <span className="w-12 shrink-0 font-semibold">{r.Grade || "-"}</span>
+                      <span className="min-w-0 flex-1 truncate text-xs text-slate-500">{r.Area || r.Spots || <span className="text-slate-400">(แถวใหม่ แตะเพื่อกรอก)</span>}</span>
+                    </>
+                  )}
                   {table === "holidays" && (
                     <>
                       <span className="w-[5.5rem] shrink-0 text-xs text-slate-500">{r.Date ? thaiShortDate(String(r.Date)) : "-"}</span>
@@ -1073,7 +1118,7 @@ export function AdminData46({ initialTable = "teachers", hideTabs = false }: { i
                             </select>
                           </label>
                         ) : (
-                          <label key={c.key} className={c.key === "Name" || c.key === "FirstName" || c.key === "LastName" ? "col-span-2 sm:col-span-2" : "min-w-0"}>
+                          <label key={c.key} className={c.key === "Spots" || c.key === "Area" ? "col-span-2 sm:col-span-6" : c.key === "Name" || c.key === "FirstName" || c.key === "LastName" || c.key === "Toilet" ? "col-span-2 sm:col-span-2" : "min-w-0"}>
                             <span className="mb-0.5 block text-xs text-slate-500">{c.label}</span>
                             <input
                               value={r[c.key] ?? ""}
@@ -1105,7 +1150,7 @@ export function AdminData46({ initialTable = "teachers", hideTabs = false }: { i
           <button
             type="button"
             onClick={() => {
-              setRows((r) => [...r, table === "students" ? { Grade: gradeFilter, Active: "TRUE" } : table === "teachers" ? { Role: "teacher" } : {}]);
+              setRows((r) => [...r, table === "students" ? { Grade: gradeFilter, Active: "TRUE" } : table === "teachers" ? { Role: "teacher" } : table === "zones" ? { ZoneID: String(rows.reduce((m, x) => Math.max(m, Number(x.ZoneID) || 0), 0) + 1) } : {}]);
               setOpenRow(rows.length);
             }}
             className={`${btn} bg-slate-100 text-slate-700`}

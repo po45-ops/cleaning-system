@@ -2,13 +2,14 @@ import { useEffect } from "react";
 import { getServerToken } from "./server-auth";
 import { DEFAULT_COUNCIL_MEMBERS } from "./council-roster";
 import { API_URL } from "./school-config";
+import { ZONE_GRADES } from "./zones";
 
 type CouncilAccountOwner = {
   accountId: string;
 };
 
 const COUNCIL_ACCOUNT_OWNERS: CouncilAccountOwner[] = Array.from(
-  { length: 9 },
+  { length: Math.max(9, ZONE_GRADES.length) },
   (_, index) => ({ accountId: `สภา${String(index + 1).padStart(2, "0")}` })
 );
 

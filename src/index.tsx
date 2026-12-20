@@ -9,6 +9,8 @@ import StudentScorePrivacy from "./StudentScorePrivacy";
 import { installDateInputGuard } from "./date-input-guard";
 import { installInspectionSyncGuard } from "./inspection-sync-guard";
 import { installServerAuth } from "./server-auth";
+import { API_URL } from "./school-config";
+import { CACHED_ZONES_RAW, refreshZones } from "./zones";
 import "./styles.css";
 
 function DefaultLoginEntry() {
@@ -77,3 +79,8 @@ root.render(
     <StudentScorePrivacy />
   </StrictMode>
 );
+
+// เช็กว่าแอดมินแก้เขตพื้นที่ไว้หรือไม่ ถ้ามีการเปลี่ยน โหลดหน้าใหม่ 1 ครั้งให้ใช้ค่าล่าสุด
+refreshZones(API_URL, CACHED_ZONES_RAW).then((changed) => {
+  if (changed) window.location.reload();
+});

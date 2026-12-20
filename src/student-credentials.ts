@@ -1,9 +1,11 @@
+import { ZONE_GRADES } from "./zones";
 import type { PasswordVerifier } from "./password-utils";
 
 export type StudentCredential = PasswordVerifier & { id: string };
 
+// จำนวนบัญชีสภา = จำนวนเขต (อย่างน้อย 9 บัญชีเหมือนเดิม)
 export const COUNCIL_ACCOUNT_IDS = Array.from(
-  { length: 9 },
+  { length: Math.max(9, ZONE_GRADES.length) },
   (_, index) => `สภา${String(index + 1).padStart(2, "0")}`
 );
 

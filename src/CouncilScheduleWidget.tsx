@@ -77,17 +77,7 @@ const MONTHS = [
   "ธันวาคม",
 ];
 
-export const ZONES = [
-  { id: 1, label: "เขต 1 ป.1" },
-  { id: 2, label: "เขต 2 ป.2" },
-  { id: 3, label: "เขต 3 ป.3" },
-  { id: 4, label: "เขต 4 ป.4" },
-  { id: 5, label: "เขต 5 ป.5" },
-  { id: 6, label: "เขต 6 ป.6" },
-  { id: 7, label: "เขต 7 ม.1" },
-  { id: 8, label: "เขต 8 ม.2" },
-  { id: 9, label: "เขต 9 ม.3" },
-];
+export const ZONES = ZONE_LABELS;
 
 const DEFAULT_GROUPS: CouncilGroup[] = [
   {
@@ -255,7 +245,12 @@ const generateAssignments = (
 ): AssignmentByWeek => {
   const seed = hashSeed(`${year}-${month}-${nonce}-council-fairness`);
   const random = createRandom(seed);
-  const steps = [1, 2, 4, 5, 7, 8];
+  const zoneCount = Math.max(1, ZONES.length);
+  // ก้าวหมุนเวียนที่ไม่ซ้ำเขตเดิม (ตัวเลขที่หารร่วมกับจำนวนเขตไม่ลงตัว)
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+  const coprimeSteps = Array.from({ length: zoneCount - 1 }, (_, i) => i + 1).filter((k) => gcd(k, zoneCount) === 1);
+  const steps = coprimeSteps.length ? coprimeSteps : [0];
+  const zoneAt = (index: number) => ZONES[((index % zoneCount) + zoneCount) % zoneCount]?.id ?? 1;
   let groupRanks: number[] = [];
   let baseOffset = 0;
   let step = 1;
@@ -265,11 +260,11 @@ const generateAssignments = (
       groups.map((_, index) => index),
       random
     );
-    baseOffset = Math.floor(random() * 9);
+    baseOffset = Math.floor(random() * zoneCount);
     step = steps[Math.floor(random() * steps.length)];
 
     const firstWeekZones = groups.map(
-      (_, groupIndex) => ((groupRanks[groupIndex] + baseOffset) % 9) + 1
+      (_, groupIndex) => zoneAt(groupRanks[groupIndex] + baseOffset)
     );
     const avoidsHomeZones = groups.every(
       (group, groupIndex) => firstWeekZones[groupIndex] !== group.homeZoneId
@@ -286,8 +281,7 @@ const generateAssignments = (
   weeks.forEach((week, weekIndex) => {
     assignments[week.id] = {};
     groups.forEach((group, groupIndex) => {
-      assignments[week.id][group.id] =
-        ((groupRanks[groupIndex] + baseOffset + weekIndex * step) % 9) + 1;
+      assignments[week.id][group.id] = zoneAt(groupRanks[groupIndex] + baseOffset + weekIndex * step);
     });
   });
 
@@ -298,6 +292,7 @@ const cloneGroups = (groups: CouncilGroup[]): CouncilGroup[] =>
   groups.map((group) => ({ ...group, members: [...group.members] }));
 
 import { DEFAULT_COUNCIL_MEMBERS } from "./council-roster";
+import { ZONE_GRADES, ZONE_LABELS } from "./zones";
 
 const ROSTER_KEY = "cleaning_council_roster_v1";
 const ROSTER_EVENT = "council-roster-updated";
@@ -324,7 +319,22 @@ const withRoster = (groups: CouncilGroup[]): CouncilGroup[] => {
   });
 };
 
-const defaultGroups = (): CouncilGroup[] => withRoster(cloneGroups(DEFAULT_GROUPS));
+/** กลุ่มสภาให้เท่ากับจำนวนเขต (9 กลุ่มแรกใช้ชุดเดิม ที่เหลือสร้างเพิ่มอัตโนมัติ) */
+const groupsForZones = (): CouncilGroup[] => {
+  const base = cloneGroups(DEFAULT_GROUPS).filter((g) => ZONES.some((z) => z.id === g.homeZoneId));
+  const used = new Set(base.map((g) => g.accountId));
+  ZONES.forEach((zone, index) => {
+    if (base.length >= ZONES.length || base.some((g) => g.homeZoneId === zone.id)) return;
+    let n = index + 1;
+    while (used.has(`สภา${String(n).padStart(2, "0")}`)) n += 1;
+    const accountId = `สภา${String(n).padStart(2, "0")}`;
+    used.add(accountId);
+    base.push({ id: `group-z${zone.id}`, accountId, homeClass: ZONE_GRADES[index] || "", homeZoneId: zone.id, members: [] });
+  });
+  return base.slice(0, Math.max(ZONES.length, 1));
+};
+
+const defaultGroups = (): CouncilGroup[] => withRoster(groupsForZones());
 
 export const readStore = (): ScheduleStore => {
   try {

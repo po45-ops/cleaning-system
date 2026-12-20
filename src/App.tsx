@@ -93,6 +93,7 @@ import {
   uploadReportPdf,
 } from "./report-pdf-sync";
 import { API_URL, SCHOOL, DIRECTOR_TITLE, IMG_BASE } from "./school-config";
+import { ZONES } from "./zones";
 
 type InspectionStatus = "pending" | "approved" | "rejected";
 
@@ -247,124 +248,6 @@ const isAbortError = (error: unknown): boolean =>
     : error instanceof Error && error.name === "AbortError";
 
 // --- ข้อมูลพื้นฐาน ---
-const ZONES = [
-  {
-    id: 1,
-    name: "เขต 1",
-    class: "ป.1",
-    fullClass: "ชั้นประถมศึกษาปีที่ 1",
-    desc: "หน้าอาคารและรอบอาคารสีม่วงของ ป.6, ม.1 และ ป.1 และทางเดินมาห้องประชุม",
-    spots: [
-      "หน้าอาคารสีม่วง ของ ป.6, ม.1 และ ป.1",
-      "รอบอาคารสีม่วง ของ ป.6, ม.1 และ ป.1",
-      "ทางเดินมาห้องประชุม",
-    ],
-    toilet: "ข้างห้องครูต่าย",
-  },
-  {
-    id: 2,
-    name: "เขต 2",
-    class: "ป.2",
-    fullClass: "ชั้นประถมศึกษาปีที่ 2",
-    desc: "รอบอาคาร ป.2–ป.3 รวมอาคารโรงจอดรถ รอบบริเวณหน้าหอพักหญิง และบ้านพักครู",
-    spots: [
-      "รอบอาคาร ป.2–ป.3",
-      "อาคารโรงจอดรถ",
-      "รอบบริเวณหน้าหอพักหญิง",
-      "บ้านพักครู",
-    ],
-    toilet: "ห้องน้ำลอยฟ้า",
-  },
-  {
-    id: 3,
-    name: "เขต 3",
-    class: "ป.3",
-    fullClass: "ชั้นประถมศึกษาปีที่ 3",
-    desc: "ถนนและทางเข้าโรงเรียน ตั้งแต่ทางเข้าจนถึงโรงจอดรถหน้าโรงอาหาร (บริเวณหน้าโรงเรียน)",
-    spots: [
-      "ถนนและทางเข้าโรงเรียน",
-      "บริเวณหน้าโรงเรียน ตั้งแต่ทางเข้าจนถึงโรงจอดรถหน้าโรงอาหาร",
-    ],
-    toilet: "ห้องน้ำลอยฟ้า",
-  },
-  {
-    id: 4,
-    name: "เขต 4",
-    class: "ป.4",
-    fullClass: "ชั้นประถมศึกษาปีที่ 4",
-    desc: "หน้าอาคารหน้าห้องวิชาการครูเป้า บันไดและทางลง (สนามหญ้าและป้าย)",
-    spots: [
-      "หน้าอาคารหน้าห้องวิชาการครูเป้า",
-      "บันไดและทางลง",
-      "สนามหญ้าและป้าย",
-    ],
-    toilet: "ข้างห้องครูแวว",
-  },
-  {
-    id: 5,
-    name: "เขต 5",
-    class: "ป.5",
-    fullClass: "ชั้นประถมศึกษาปีที่ 5",
-    desc: "สนามโรงเรียน และอาคารอเนกประสงค์",
-    spots: [
-      "สนามโรงเรียน",
-      "อาคารอเนกประสงค์",
-    ],
-    toilet: "ข้างห้องครูแก้ม และข้างห้องครูแวว",
-  },
-  {
-    id: 6,
-    name: "เขต 6",
-    class: "ป.6",
-    fullClass: "ชั้นประถมศึกษาปีที่ 6",
-    desc: "สนามบาสเกตบอล รอบอาคารยูเอสโอเน็ต (USO Net) โดยรอบ และศาลา",
-    spots: [
-      "สนามบาสเกตบอล",
-      "รอบอาคารยูเอสโอเน็ต (USO Net) โดยรอบ",
-      "ศาลา",
-    ],
-    toilet: "ข้างห้องครูต่าย",
-  },
-  {
-    id: 7,
-    name: "เขต 7",
-    class: "ม.1",
-    fullClass: "ชั้นมัธยมศึกษาปีที่ 1",
-    desc: "โรงซักล้าง โรงอาหาร และโรงจอดรถหน้าโรงอาหาร",
-    spots: [
-      "โรงซักล้าง",
-      "โรงอาหาร",
-      "โรงจอดรถหน้าโรงอาหาร",
-    ],
-    toilet: "ข้างห้องครูต่าย",
-  },
-  {
-    id: 8,
-    name: "เขต 8",
-    class: "ม.2",
-    fullClass: "ชั้นมัธยมศึกษาปีที่ 2",
-    desc: "หลังอาคารห้องคณิตศาสตร์ รอบอาคารห้องครูก้อย แถวหน้าข้างห้อง ป.4 และทางเดินข้างโรงอาหาร",
-    spots: [
-      "หลังอาคารห้องคณิตศาสตร์",
-      "รอบอาคารห้องครูก้อย",
-      "แถวหน้าข้างห้อง ป.4",
-      "ทางเดินข้างโรงอาหาร",
-    ],
-    toilet: "ห้องน้ำลอยฟ้า",
-  },
-  {
-    id: 9,
-    name: "เขต 9",
-    class: "ม.3",
-    fullClass: "ชั้นมัธยมศึกษาปีที่ 3",
-    desc: "ทางเดินหน้าห้องน้ำ และแถวหลังทางเดินหน้าอาคาร",
-    spots: [
-      "ทางเดินหน้าห้องน้ำ",
-      "แถวหลังทางเดินหน้าอาคาร",
-    ],
-    toilet: "ข้างห้องครูแวว",
-  },
-];
 
 const RUBRIC = [
   {
@@ -683,7 +566,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<AppTab>("overview");
   const [evalTab, setEvalTab] = useState<"eval" | "month" | "cert">("month");
-  const [settingsTab, setSettingsTab] = useState<"passwords" | "teachers" | "students" | "holidays">("passwords");
+  const [settingsTab, setSettingsTab] = useState<"passwords" | "teachers" | "students" | "holidays" | "zones">("passwords");
   const [showLogin, setShowLogin] = useState(false);
   const [inspections, setInspections] = useState<InspectionRecord[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
@@ -1357,8 +1240,8 @@ export default function App() {
               />
             )}
             {user.role === "admin" && (activeTab === "users" || activeTab === "data46") && (
-              <div className="mx-auto mb-4 grid max-w-2xl grid-cols-4 gap-1 rounded-2xl border border-emerald-100 bg-white p-1 shadow-sm">
-                {([["passwords", "รหัสผ่าน"], ["teachers", "ครูและวันเวร"], ["students", "รายชื่อนักเรียน"], ["holidays", "วันหยุด"]] as const).map(([k, label]) => (
+              <div className="mx-auto mb-4 grid max-w-2xl grid-cols-5 gap-1 rounded-2xl border border-emerald-100 bg-white p-1 shadow-sm">
+                {([["passwords", "รหัสผ่าน"], ["teachers", "ครูและวันเวร"], ["students", "นักเรียน"], ["zones", "เขตพื้นที่"], ["holidays", "วันหยุด"]] as const).map(([k, label]) => (
                   <button
                     key={k}
                     type="button"
@@ -5888,7 +5771,7 @@ function UserManagement({
     if (!normalizedId || !newPassword)
       return alert("กรุณากรอกข้อมูลให้ครบ");
     if (!COUNCIL_ACCOUNT_IDS.includes(normalizedId))
-      return alert("บัญชีต้องอยู่ระหว่าง สภา01 ถึง สภา09");
+      return alert(`บัญชีต้องอยู่ระหว่าง ${COUNCIL_ACCOUNT_IDS[0]} ถึง ${COUNCIL_ACCOUNT_IDS[COUNCIL_ACCOUNT_IDS.length - 1]}`);
     if (newPassword.length < 6)
       return alert("รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร");
     const isReplacing = credentials.some((item) => item.id === normalizedId);

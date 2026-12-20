@@ -1,3 +1,4 @@
+import { ZONE_GRADES } from "./zones";
 /**
  * คะแนนเวรประจำเดือน (ใช้จัดอันดับเกียรติบัตรรายเดือน)
  *   สภานักเรียนตรวจ 50% + ครูประเมิน 30% + มาทำเวรครบ 20%
@@ -6,7 +7,7 @@
  */
 import { formatDateKey, parseLocalDate } from "./date-utils";
 
-export const ZONES = ["ป.1", "ป.2", "ป.3", "ป.4", "ป.5", "ป.6", "ม.1", "ม.2", "ม.3"];
+export const ZONES = ZONE_GRADES;
 export const WEIGHTS = { council: 50, teacher: 30, attendance: 20 } as const;
 /** หัวข้อที่ครูประเมิน ข้อละ 0-2 คะแนน (รวม 8) */
 export const TEACHER_ITEMS = ["พื้นสะอาด", "ไม่มีขยะตกค้าง", "โต๊ะเก้าอี้เรียบร้อย", "เก็บอุปกรณ์เข้าที่"] as const;

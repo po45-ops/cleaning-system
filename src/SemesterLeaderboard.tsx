@@ -4,6 +4,7 @@ import { CalendarDays, RefreshCw, Trophy, X } from "lucide-react";
 
 import { formatDateKey, parseLocalDate } from "./date-utils";
 import { API_URL } from "./school-config";
+import { ZONE_CLASSES } from "./zones";
 
 type Inspection = {
   id: string | number;
@@ -38,17 +39,7 @@ type ScoreRow = {
 const SCRIPT_URL = API_URL;
 const LOAD_TIMEOUT_MS = 15_000;
 
-const ZONES = [
-  { id: 1, className: "ป.1" },
-  { id: 2, className: "ป.2" },
-  { id: 3, className: "ป.3" },
-  { id: 4, className: "ป.4" },
-  { id: 5, className: "ป.5" },
-  { id: 6, className: "ป.6" },
-  { id: 7, className: "ม.1" },
-  { id: 8, className: "ม.2" },
-  { id: 9, className: "ม.3" },
-] as const;
+const ZONES = ZONE_CLASSES;
 
 const formatThaiDate = (value: string): string => {
   const date = parseLocalDate(value);
