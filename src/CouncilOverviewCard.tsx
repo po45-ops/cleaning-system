@@ -11,6 +11,15 @@ import {
 import type { MonthlySchedule, WeekPeriod } from "./CouncilScheduleWidget";
 import { formatDateKey } from "./date-utils";
 
+// ช่วงวันแบบสั้นสำหรับเมนูเลือกสัปดาห์ เช่น 14–18 ธ.ค.
+const TH_MONTH_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const shortRange = (start: string, end: string) => {
+  const [, m1, d1] = String(start).slice(0, 10).split("-").map(Number);
+  const [, m2, d2] = String(end).slice(0, 10).split("-").map(Number);
+  if (!m1 || !m2) return `${start} – ${end}`;
+  return m1 === m2 ? `${d1}–${d2} ${TH_MONTH_SHORT[m2 - 1]}` : `${d1} ${TH_MONTH_SHORT[m1 - 1]} – ${d2} ${TH_MONTH_SHORT[m2 - 1]}`;
+};
+
 type OverviewInspection = {
   id: string | number;
   date: string;
@@ -190,17 +199,17 @@ export default function CouncilOverviewCard({
             </p>
           </div>
         </div>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           {schedule && schedule.weeks.length > 0 && (
             <select
               value={weekId}
               onChange={(event) => setWeekId(event.target.value)}
-              className="w-full min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 sm:w-auto"
+              className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 sm:flex-none"
               aria-label="เลือกสัปดาห์"
             >
               {schedule.weeks.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.label} ({formatThaiDate(item.start)} – {formatThaiDate(item.end)})
+                  {item.label} ({shortRange(item.start, item.end)})
                 </option>
               ))}
             </select>
@@ -209,7 +218,7 @@ export default function CouncilOverviewCard({
             type="button"
             onClick={() => void load()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             รีเฟรช

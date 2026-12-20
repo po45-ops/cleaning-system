@@ -5205,7 +5205,7 @@ function ReportView({
                 </button>
               ))}
               <label className="btn-3d ml-1 flex shrink-0 items-center gap-1 rounded-xl bg-emerald-600 px-2 py-1.5 text-white sm:px-3">
-                <span className="whitespace-nowrap text-[11px] font-bold opacity-90 sm:text-xs"><span className="sm:hidden">ปี</span><span className="hidden sm:inline">ปีการศึกษา</span></span>
+                <span className="whitespace-nowrap px-0.5 text-xs font-bold leading-6 opacity-95"><span className="sm:hidden">ปี</span><span className="hidden sm:inline">ปีการศึกษา</span></span>
                 <select
                   aria-label="ปีการศึกษา"
                   value={settings.year}
