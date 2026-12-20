@@ -23,6 +23,9 @@ import {
 } from "lucide-react";
 import { formatDateKey, parseLocalDate } from "./date-utils";
 import { CardHead } from "./ui3d";
+import type { TeacherScore46 } from "./monthly46";
+import TeacherScorePanel from "./TeacherScore46";
+import MonthlyScore46 from "./MonthlyScore46";
 
 export const API_URL =
   "https://script.google.com/macros/s/AKfycbwfmqSlIqJ0-2CoAQ1Uv7nrL47x3zsqToUWP0brNiHBnJGFIvz450w33ANBmltvOjNPTg/exec";
@@ -51,6 +54,7 @@ export type Data46 = {
   students?: Student46[];
   passwordSet?: { teacher: boolean; director: boolean };
   inspLog?: { id: string; date: string; zoneId: number; by: string; verified: boolean }[];
+  teacherScores?: TeacherScore46[];
 };
 export type Inspection46 = { date: string; zoneId: string | number; score: string | number | null; status: string };
 
@@ -334,6 +338,9 @@ const currentCouncilId = () => {
 };
 export const saveAttendance46 = (date: string, zoneId: number, v: { total: number; absentIds: string[] }) =>
   api46("saveAttendance46", { date, zoneId, total: v.total, absentIds: v.absentIds, councilId: currentCouncilId() }).then(() => invalidate46());
+/** ครูประเมินเขตเวร (4 ข้อ ข้อละ 0-2) */
+export const saveTeacherScore46 = (date: string, zoneId: number, items: number[], note: string) =>
+  api46("saveTeacherScore46", { date, zoneId, items, note }).then(() => invalidate46());
 /** บันทึกว่าใครเป็นคนส่งผลตรวจรายการนี้ (ใช้ดูว่าสภาแต่ละกลุ่มตรวจจริงกี่ครั้ง) */
 export const logInspection46 = (inspectionId: string, date: string, zoneId: number) =>
   api46("logInspection46", { inspectionId, date, zoneId, councilId: currentCouncilId() }).then(() => invalidate46());
@@ -568,6 +575,7 @@ export function StaffApp46({
       <main className="mx-auto max-w-4xl space-y-4 p-4">
         {error && <p className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
         {!data && !error && <p className="py-10 text-center text-slate-500">กำลังโหลดข้อมูล...</p>}
+        {data && tab === "eval" && <MonthlyScore46 inspections={inspections} />}
         {data && tab === "eval" && <ProjectEvaluation46 inspections={inspections} />}
         {data && tab === "home" && user.role === "teacher" && me && <TeacherHome data={data} me={me} inspections={inspections} />}
         {data && tab === "home" && user.role === "director" && <DirectorHome data={data} inspections={inspections} />}
@@ -661,6 +669,7 @@ function TeacherHome({ data, me, inspections }: { data: Data46; me: Teacher46; i
         )}
         {msg && <p className="mt-2 text-sm text-emerald-700">{msg}</p>}
       </section>
+      <TeacherScorePanel data={data} meId={me.id} blockedGrades={me.homeroom} highlight={onDuty} />
       {me.homeroom.map((g) => (
         <HomeroomCard key={g} grade={g} week={week} data={data} me={me} inspections={inspections} />
       ))}
