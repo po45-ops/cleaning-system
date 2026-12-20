@@ -17,7 +17,9 @@ const D46_SHEETS = {
   duty: { name: 'DutyCheck', head: ['ID', 'Date', 'TeacherID', 'Comment', 'Timestamp', 'Type'] },
   ack: { name: 'Acknowledge', head: ['ID', 'WeekStart', 'PersonID', 'Role', 'Grade', 'Timestamp'] },
   insplog: { name: 'InspectionLog', head: ['InspectionID', 'Date', 'ZoneID', 'RecordedBy', 'Verified', 'Timestamp'] },
+  tscore: { name: 'TeacherScore', head: ['ID', 'Date', 'ZoneID', 'TeacherID', 'Items', 'Total', 'Note', 'Timestamp'] },
 };
+const D46_ZONE_GRADES = ['ป.1', 'ป.2', 'ป.3', 'ป.4', 'ป.5', 'ป.6', 'ม.1', 'ม.2', 'ม.3'];
 const D46_PROP = 'DUTY46_CREDENTIALS_V1';
 const D46_TZ = 'Asia/Bangkok';
 
@@ -36,6 +38,7 @@ function route46Post_(action, data) {
     case 'saveAttendance46': return d46Need_(data, ['admin', 'student'], function (s) { return d46SaveAttendance_(data, s); });
     case 'logInspection46': return d46Need_(data, ['admin', 'student'], function (s) { return d46LogInspection_(data, s); });
     case 'saveDuty46': return d46Need_(data, ['admin', 'student', 'teacher', 'director'], function (s) { return d46SaveDuty_(data, s); });
+    case 'saveTeacherScore46': return d46Need_(data, ['teacher', 'director', 'admin'], function (s) { return d46SaveTeacherScore_(data, s); });
     case 'saveAck46': return d46Need_(data, ['teacher', 'director', 'admin'], function (s) { return d46SaveAck_(data, s); });
     case 'saveTable46': return d46Need_(data, ['admin'], function (s) { return d46SaveTable_(data, s); });
     case 'setPassword46': return d46Need_(data, ['admin'], function (s) { return d46SetPassword_(data, s); });
@@ -155,6 +158,10 @@ function d46GetData_(data, s) {
     ack: d46Rows_('ack').map(function (r) {
       return { weekStart: d46DateKey_(r.WeekStart), personId: String(r.PersonID || ''), role: String(r.Role || ''), grade: String(r.Grade || '') };
     }).filter(function (r) { return inRange(r.weekStart); }),
+    teacherScores: d46Rows_('tscore').map(function (r) {
+      const items = d46List_(r.Items).map(Number);
+      return { date: d46DateKey_(r.Date), zoneId: Number(r.ZoneID), teacherId: String(r.TeacherID || ''), items: items, total: Number(r.Total) || 0, note: String(r.Note || '') };
+    }).filter(function (r) { return inRange(r.date) && r.zoneId >= 1; }),
   };
   if (s.role !== 'director') {
     out.students = d46Rows_('students').filter(function (r) { return r.StudentID; }).map(function (r) {
@@ -219,6 +226,34 @@ function d46SaveDuty_(data, s) {
     d46Upsert_('duty', function (r) {
       return d46DateKey_(r.Date) === date && String(r.Type || 'duty') === type && (type === 'announce' || String(r.TeacherID) === person);
     }, [date + '_' + type + '_' + person, date, person, comment, new Date(), type]);
+    return json_({ status: 'success' });
+  });
+}
+
+// ครูประเมินเขตเวร 4 ข้อ ข้อละ 0-2 คะแนน (1 คน ต่อ 1 เขต ต่อ 1 วัน บันทึกซ้ำ = แก้ไข)
+function d46SaveTeacherScore_(data, s) {
+  const today = d46DateKey_(new Date());
+  const date = d46DateKey_(data.date) || today;
+  const earliest = d46DateKey_(new Date(Date.now() - 7 * 86400000));
+  if (date > today || date < earliest) return json_({ status: 'error', message: 'ให้คะแนนย้อนหลังได้ไม่เกิน 7 วัน' });
+  const zoneId = Number(data.zoneId);
+  if (!(zoneId >= 1 && zoneId <= 9)) return json_({ status: 'error', message: 'กรุณาเลือกเขต' });
+  const raw = Array.isArray(data.items) ? data.items : [];
+  if (raw.length !== 4) return json_({ status: 'error', message: 'กรุณาให้คะแนนให้ครบทุกข้อ' });
+  const items = raw.map(function (v) { return Math.max(0, Math.min(2, Math.round(Number(v) || 0))); });
+  const person = String(s.id || s.role);
+  if (s.role === 'teacher') {
+    const me = d46Rows_('teachers').filter(function (r) { return String(r.TeacherID) === person; })[0];
+    if (me && d46List_(me.HomeroomGrades).indexOf(D46_ZONE_GRADES[zoneId - 1]) >= 0) {
+      return json_({ status: 'error', message: 'เขตนี้เป็นห้องที่ครูเป็นครูประจำชั้น ขอให้ครูท่านอื่นประเมินเพื่อความยุติธรรม' });
+    }
+  }
+  const total = items.reduce(function (a, b) { return a + b; }, 0);
+  const note = safeCell_(String(data.note || '').slice(0, 200));
+  return withWriteLock_(function () {
+    d46Upsert_('tscore', function (r) {
+      return d46DateKey_(r.Date) === date && Number(r.ZoneID) === zoneId && String(r.TeacherID) === person;
+    }, [date + '_' + zoneId + '_' + person, date, zoneId, person, items.join(' '), total, note, new Date()]);
     return json_({ status: 'success' });
   });
 }
