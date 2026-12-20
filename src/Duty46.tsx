@@ -22,7 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { formatDateKey, parseLocalDate } from "./date-utils";
-import { Char } from "./ui3d";
+import { CardHead } from "./ui3d";
 
 export const API_URL =
   "https://script.google.com/macros/s/AKfycbwfmqSlIqJ0-2CoAQ1Uv7nrL47x3zsqToUWP0brNiHBnJGFIvz450w33ANBmltvOjNPTg/exec";
@@ -446,11 +446,12 @@ export function ProjectEvaluation46({ inspections }: { inspections: Inspection46
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <div className={`${card} relative overflow-hidden`}>
-        <Char name="trophy" className="absolute -right-2 -top-1 h-24 w-auto opacity-95 sm:h-28" />
-        <h2 className="mb-1 flex items-center gap-2 pr-20 text-xl font-bold">
-          <BarChart3 className="text-emerald-600" /> ผลการประเมินโครงงานคุณธรรม 4+6
+        <CardHead char="trophy" className="mb-3">
+        <h2 className="mb-1 flex items-center gap-2 text-xl font-bold">
+          <BarChart3 className="shrink-0 text-emerald-600" /> ผลการประเมินโครงงานคุณธรรม 4+6
         </h2>
-        <p className="mb-3 pr-20 text-sm text-slate-500">เกณฑ์ผ่านทุกข้อ ร้อยละ {TARGET} ขึ้นไป คำนวณจากข้อมูลในระบบโดยอัตโนมัติ ไม่นับวันหยุดและเสาร์-อาทิตย์</p>
+        <p className="text-sm text-slate-500">เกณฑ์ผ่านทุกข้อ ร้อยละ {TARGET} ขึ้นไป คำนวณจากข้อมูลในระบบโดยอัตโนมัติ ไม่นับวันหยุดและเสาร์-อาทิตย์</p>
+        </CardHead>
         <div className="grid grid-cols-2 gap-2 text-sm">
           <label className="min-w-0">
             <span className="mb-1 block text-xs font-bold text-slate-600">ตั้งแต่</span>
@@ -623,13 +624,14 @@ function TeacherHome({ data, me, inspections }: { data: Data46; me: Teacher46; i
   return (
     <>
       <section className={`${card} relative overflow-hidden border-t-4 border-t-blue-500`}>
-        <Char name="teacher" className="absolute right-2 top-2 h-28 w-auto" />
-        <h2 className="mb-2 flex min-h-[2.5rem] items-center gap-2 pr-20 text-lg font-bold">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100"><ClipboardCheck className="h-5 w-5 text-blue-600" /></span> ครูเวรประจำวัน
+        <CardHead char="teacher" className="mb-2">
+        <h2 className="flex items-center gap-2 text-lg font-bold">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100"><ClipboardCheck className="h-5 w-5 text-blue-600" /></span> ครูเวรประจำวัน
         </h2>
+        </CardHead>
         {onDuty ? (
           <div className="space-y-3">
-            <p className="min-h-[3.5rem] pr-20 font-semibold">วันนี้ (วัน{dayName}) ครูเป็นครูเวร</p>
+            <p className="font-semibold">วันนี้ (วัน{dayName}) ครูเป็นครูเวร</p>
             <ZoneTodayGrid inspections={inspections} date={today} />
             <p className="text-xs text-slate-500">เขตสีเหลืองยังไม่มีพี่สภาตรวจ ครูช่วยเตือนพี่สภาได้</p>
             {done ? (
@@ -653,7 +655,7 @@ function TeacherHome({ data, me, inspections }: { data: Data46; me: Teacher46; i
             )}
           </div>
         ) : (
-          <p className="min-h-[4.5rem] pr-24 text-slate-600">
+          <p className="text-slate-600">
             วันนี้ครูไม่ได้เป็นครูเวร{nextDuty ? ` · เวรครั้งถัดไป วัน${DAY_NAMES[parseLocalDate(nextDuty).getDay()]}ที่ ${thaiDate(nextDuty)}` : ""}
           </p>
         )}
@@ -739,11 +741,12 @@ function DirectorHome({ data, inspections }: { data: Data46; inspections: Inspec
   return (
     <>
       <section className={`${card} relative overflow-hidden border-t-4 border-t-orange-500`}>
-        <Char name="director" className="absolute right-3 top-2 h-24 w-auto" />
-        <h2 className="mb-1 flex items-center gap-2 pr-20 text-lg font-bold">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100"><CalendarDays className="h-5 w-5 text-orange-600" /></span> สรุปสัปดาห์นี้
+        <CardHead char="director" className="mb-3">
+        <h2 className="mb-1 flex items-center gap-2 text-lg font-bold">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-100"><CalendarDays className="h-5 w-5 text-orange-600" /></span> สรุปสัปดาห์นี้
         </h2>
-        <p className="mb-3 min-h-[2.5rem] text-xs text-slate-500">สัปดาห์เริ่ม {thaiDate(week)}</p>
+        <p className="text-xs text-slate-500">สัปดาห์เริ่ม {thaiDate(week)}</p>
+        </CardHead>
         <div className="mb-3 grid grid-cols-2 gap-3 text-center">
           <div className="rounded-2xl bg-orange-50 p-3">
             <div className="text-3xl font-bold text-orange-700">{pct(checked, days.length * 9) ?? "-"}%</div>
@@ -767,10 +770,11 @@ function DirectorHome({ data, inspections }: { data: Data46; inspections: Inspec
         </div>
       </section>
       <section className={`${card} relative overflow-hidden border-t-4 border-t-amber-400`}>
-        <Char name="trophy" className="absolute right-1 top-1 h-14 w-auto" />
-        <h2 className="mb-3 flex min-h-[3.25rem] items-center gap-2 pr-16 text-lg font-bold">
-          <Star className="text-amber-500" /> เขตใสปิ๊งประจำสัปดาห์
+        <CardHead char="trophy" small className="mb-3">
+        <h2 className="flex items-center gap-2 text-lg font-bold">
+          <Star className="shrink-0 text-amber-500" /> เขตใสปิ๊งประจำสัปดาห์
         </h2>
+        </CardHead>
         {top.length ? (
           <ol className="space-y-1">
             {top.map((s, i) => (

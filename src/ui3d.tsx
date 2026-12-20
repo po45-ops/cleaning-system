@@ -60,6 +60,33 @@ export function StepHeader({
   );
 }
 
+/**
+ * หัวการ์ดพร้อมตัวการ์ตูนด้านขวา (ธ.ค. 2569)
+ * ตัวการ์ตูนอยู่ในแถวเดียวกับหัวข้อ ไม่ลอยทับ ช่องวันที่/ปุ่ม/ข้อความด้านล่าง และไม่ถูกขอบการ์ดตัด
+ * ใช้ได้ทุกขนาดจอ (มือถือ iPad โน้ตบุ๊ก)
+ */
+export function CardHead({
+  char,
+  small = false,
+  className = "",
+  children,
+}: {
+  char: CharName;
+  small?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={`flex items-center gap-3 ${className}`}>
+      <div className="min-w-0 flex-1">{children}</div>
+      <Char
+        name={char}
+        className={`w-auto shrink-0 self-end ${small ? "h-12 sm:h-14" : "h-16 sm:h-20 lg:h-24"}`}
+      />
+    </div>
+  );
+}
+
 /** กล่องหัวหน้าเพจสีเขียวพร้อมตัวการ์ตูนด้านขวา */
 export function PageHero({
   title,
@@ -93,7 +120,7 @@ export function PageHero({
       {char && (
         <Char
           name={char}
-          className="absolute bottom-0 right-2 h-[112%] max-h-36 w-auto sm:right-4 sm:max-h-44"
+          className="absolute bottom-0 right-2 h-[92%] max-h-36 w-auto sm:right-4 sm:max-h-44"
         />
       )}
     </section>

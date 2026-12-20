@@ -1088,11 +1088,12 @@ export default function App() {
         </header>
 
         <main className="mx-auto max-w-[1500px] px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
-          <section className="relative mb-4 overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 p-4 pr-36 text-white shadow-[0_14px_28px_-16px_rgba(4,120,87,0.8)] sm:p-6 sm:pr-56">
+          <section className="relative mb-4 flex min-h-[8rem] flex-col justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 p-4 pr-36 text-white shadow-[0_14px_28px_-16px_rgba(4,120,87,0.8)] sm:min-h-[9rem] sm:p-6 sm:pr-56">
             <div className="absolute -left-6 -top-10 h-28 w-28 rounded-full bg-white/10" />
             <p className="relative text-sm text-emerald-50">ไตรธารใสปิ๊ง เวรเช้าไม่เท</p>
             <p className="relative text-lg font-bold leading-snug sm:text-2xl">วันนี้เขตไหนสะอาดแล้วบ้าง มาดูกัน!</p>
-            <Char name="students" className="absolute bottom-0 right-2 h-[118%] max-h-40 w-auto sm:right-6 sm:max-h-52" />
+            {/* ตัวการ์ตูนสูงไม่เกินกรอบ ไม่ให้หัวถูกตัดบนจอใหญ่ */}
+            <Char name="students" className="absolute bottom-0 right-2 h-[94%] w-auto sm:right-6" />
           </section>
           <PublicDashboard
             inspections={inspections}

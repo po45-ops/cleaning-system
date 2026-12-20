@@ -9,7 +9,7 @@ import { fetchServerSchedule, readStore, scheduleKey, ZONES } from "./CouncilSch
 import type { MonthlySchedule } from "./CouncilScheduleWidget";
 import { formatDateKey, parseLocalDate } from "./date-utils";
 import { addDays, schoolDays, thaiDate, todayKey, useData46 } from "./Duty46";
-import { Char } from "./ui3d";
+import { CardHead } from "./ui3d";
 
 type DayState = "self" | "other" | "unknown" | "missing";
 type DayRow = { date: string; zoneId: number; state: DayState; by?: string };
@@ -162,16 +162,17 @@ export default function CouncilActivity46({ inspections }: { inspections: Inspec
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <div className={`${card} relative overflow-hidden`}>
-        <Char name="council" className="absolute right-3 top-2 h-24 w-auto" />
-        <h2 className="flex items-center gap-2 pr-20 text-xl font-bold">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100">
+        <CardHead char="council">
+        <h2 className="flex items-center gap-2 text-xl font-bold">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100">
             <Users className="h-5 w-5 text-emerald-600" />
           </span>
           สภาตรวจเวรจริงกี่วัน
         </h2>
-        <p className="mt-1 pr-20 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-500">
           นับจากบัญชีที่กดส่งผลตรวจจริง ไม่ได้เดาจากเขต · เทียบกับวันที่ได้รับมอบหมายในตารางเวร
         </p>
+        </CardHead>
         <div className="mt-3 flex flex-wrap gap-2">
           {PRESETS.map((p) => (
             <button
