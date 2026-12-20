@@ -23,21 +23,16 @@ const CLEANING_MESSENGER = Object.freeze({
   REPORT_QUEUE_PROPERTY: "CLEANING_REPORT_JOB_QUEUE_V1",
   REPORT_TRIGGER_HANDLER: "processCleaningReportJobs",
   MAX_REPORT_QUEUE_ITEMS: 12,
-  MAX_REPORT_IMAGE_BYTES: 5 * 1024 * 1024,
-  MAX_REPORT_IMAGE_DATA_CHARS: 7 * 1024 * 1024,
   STATE_RETENTION_DAYS: 45,
-  TOTAL_ZONES: 9,
-  ZONES: [
-    { id: 1, name: "เขต 1", className: "ป.1" },
-    { id: 2, name: "เขต 2", className: "ป.2" },
-    { id: 3, name: "เขต 3", className: "ป.3" },
-    { id: 4, name: "เขต 4", className: "ป.4" },
-    { id: 5, name: "เขต 5", className: "ป.5" },
-    { id: 6, name: "เขต 6", className: "ป.6" },
-    { id: 7, name: "เขต 7", className: "ม.1" },
-    { id: 8, name: "เขต 8", className: "ม.2" },
-    { id: 9, name: "เขต 9", className: "ม.3" },
-  ],
+  // จำนวนเขตและรายชื่อเขตอ่านจากแท็บ Zones (ตั้งค่าได้ในหน้าเว็บ) ผ่าน d46ZoneList_() ใน Duty46.gs
+  get TOTAL_ZONES() {
+    return d46ZoneList_().length;
+  },
+  get ZONES() {
+    return d46ZoneList_().map(function (z) {
+      return { id: z.id, name: "เขต " + z.id, className: z.grade };
+    });
+  },
   REMINDERS: [
     { type: "reminder_09", time: "09:00" },
     { type: "reminder_12", time: "12:00" },
@@ -64,8 +59,6 @@ function initializeCleaningMessengerConfig() {
     SEND_DAILY_PDF_REPORT: "true",
     SEND_MONTHLY_PDF_REPORT: "true",
     CLEANING_REPORT_MAX_IMAGES: "6",
-    CLEANING_DAILY_REPORT_MAX_IMAGES: "27",
-    CLEANING_WEEKLY_REPORT_MAX_IMAGES: "45",
     SCHOOL_NAME: "โรงเรียนไตรธารวิทยา",
   };
 
@@ -297,24 +290,6 @@ function getCleaningMessengerConfig_() {
         Number(properties.getProperty("CLEANING_REPORT_MAX_IMAGES") || "6") || 6
       )
     ),
-    dailyReportMaxImages: Math.max(
-      3,
-      Math.min(
-        27,
-        Number(
-          properties.getProperty("CLEANING_DAILY_REPORT_MAX_IMAGES") || "27"
-        ) || 27
-      )
-    ),
-    weeklyReportMaxImages: Math.max(
-      3,
-      Math.min(
-        45,
-        Number(
-          properties.getProperty("CLEANING_WEEKLY_REPORT_MAX_IMAGES") || "45"
-        ) || 45
-      )
-    ),
     dataUrl:
       properties.getProperty("CLEANING_DATA_URL") ||
       CLEANING_MESSENGER.DEFAULT_DATA_URL,
@@ -470,10 +445,6 @@ function isFailedRecord_(record) {
     return false;
   }
   return Number(record.score) === 0;
-}
-
-function isApprovedRecord_(record) {
-  return String((record && record.status) || "").toLowerCase() === "approved";
 }
 
 function normalizeRecordDate_(value, timeZone) {
@@ -999,54 +970,43 @@ function previewCouncilDutyForToday() {
  * back to the approved Messenger recipient.
  */
 function enqueueCleaningReportJob_(type, senderId, config, options) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
   const properties = PropertiesService.getScriptProperties();
+  const raw = properties.getProperty(CLEANING_MESSENGER.REPORT_QUEUE_PROPERTY);
+  let queue = [];
   try {
-    const raw = properties.getProperty(
-      CLEANING_MESSENGER.REPORT_QUEUE_PROPERTY
-    );
-    let queue = [];
-    try {
-      queue = raw ? JSON.parse(raw) : [];
-      if (!Array.isArray(queue)) queue = [];
-    } catch (error) {
-      queue = [];
-    }
-
-    const messageId = String((options && options.messageId) || "");
-    if (messageId && queue.some((item) => item.messageId === messageId)) {
-      return false;
-    }
-
-    const now = new Date();
-    const dateKey =
-      (options && options.dateKey) || dateKeyInTimeZone_(now, config.timeZone);
-    const monthKey =
-      (options && options.monthKey) || String(dateKey).slice(0, 7);
-    const weekStartKey =
-      (options && options.weekStartKey) || getSchoolWeekRange_(dateKey).startKey;
-    queue.push({
-      id: Utilities.getUuid(),
-      type,
-      senderId: String(senderId),
-      dateKey,
-      monthKey,
-      weekStartKey,
-      messageId,
-      messagingType: String(
-        (options && options.messagingType) || "RESPONSE"
-      ).toUpperCase(),
-      requestedAt: now.toISOString(),
-    });
-    queue = queue.slice(-CLEANING_MESSENGER.MAX_REPORT_QUEUE_ITEMS);
-    properties.setProperty(
-      CLEANING_MESSENGER.REPORT_QUEUE_PROPERTY,
-      JSON.stringify(queue)
-    );
-  } finally {
-    lock.releaseLock();
+    queue = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(queue)) queue = [];
+  } catch (error) {
+    queue = [];
   }
+
+  const messageId = String((options && options.messageId) || "");
+  if (messageId && queue.some((item) => item.messageId === messageId)) {
+    return false;
+  }
+
+  const now = new Date();
+  const dateKey =
+    (options && options.dateKey) || dateKeyInTimeZone_(now, config.timeZone);
+  const monthKey =
+    (options && options.monthKey) || String(dateKey).slice(0, 7);
+  queue.push({
+    id: Utilities.getUuid(),
+    type,
+    senderId: String(senderId),
+    dateKey,
+    monthKey,
+    messageId,
+    messagingType: String(
+      (options && options.messagingType) || "RESPONSE"
+    ).toUpperCase(),
+    requestedAt: now.toISOString(),
+  });
+  queue = queue.slice(-CLEANING_MESSENGER.MAX_REPORT_QUEUE_ITEMS);
+  properties.setProperty(
+    CLEANING_MESSENGER.REPORT_QUEUE_PROPERTY,
+    JSON.stringify(queue)
+  );
   ensureCleaningReportJobTrigger_();
   return true;
 }
@@ -1078,7 +1038,6 @@ function processCleaningReportJobs() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return;
 
-  let jobs = [];
   try {
     const properties = PropertiesService.getScriptProperties();
     const raw = properties.getProperty(
@@ -1092,79 +1051,74 @@ function processCleaningReportJobs() {
       queue = [];
     }
 
-    jobs = queue.splice(0, 2);
+    const jobs = queue.splice(0, 2);
     properties.setProperty(
       CLEANING_MESSENGER.REPORT_QUEUE_PROPERTY,
       JSON.stringify(queue)
     );
+    const config = getCleaningMessengerConfig_();
+    jobs.forEach((job) => {
+      try {
+        processCleaningReportJob_(job, config);
+      } catch (error) {
+        console.error(
+          `สร้างรายงาน PDF ไม่สำเร็จ: ${(error && error.stack) || error}`
+        );
+        try {
+          sendMessengerReply_(
+            "⚠️ สร้างรายงาน PDF ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+            job.senderId,
+            config
+          );
+        } catch (sendError) {
+          console.error(`ส่งข้อความแจ้งข้อผิดพลาดไม่สำเร็จ: ${sendError}`);
+        }
+      }
+    });
+
+    removeCleaningReportJobTriggers_();
+    if (queue.length) ensureCleaningReportJobTrigger_();
   } finally {
     lock.releaseLock();
-  }
-
-  const config = getCleaningMessengerConfig_();
-  jobs.forEach((job) => {
-    try {
-      processCleaningReportJob_(job, config);
-    } catch (error) {
-      console.error(
-        `สร้างรายงาน PDF ไม่สำเร็จ: ${(error && error.stack) || error}`
-      );
-      try {
-        sendMessengerReply_(
-          "⚠️ สร้างรายงาน PDF ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
-          job.senderId,
-          config
-        );
-      } catch (sendError) {
-        console.error(`ส่งข้อความแจ้งข้อผิดพลาดไม่สำเร็จ: ${sendError}`);
-      }
-    }
-  });
-
-  removeCleaningReportJobTriggers_();
-  const remainingRaw = PropertiesService.getScriptProperties().getProperty(
-    CLEANING_MESSENGER.REPORT_QUEUE_PROPERTY
-  );
-  try {
-    const remainingQueue = remainingRaw ? JSON.parse(remainingRaw) : [];
-    if (Array.isArray(remainingQueue) && remainingQueue.length) {
-      ensureCleaningReportJobTrigger_();
-    }
-  } catch (error) {
-    console.error(`อ่านคิวรายงานที่เหลือไม่สำเร็จ: ${error}`);
   }
 }
 
 function processCleaningReportJob_(job, config) {
-  let report;
-  if (job.type === "monthly_pdf") {
-    report = createMonthlyCleaningReportPdf_(config, job.monthKey);
-  } else if (job.type === "weekly_pdf") {
-    report = createWeeklyCleaningReportPdf_(
-      config,
-      job.weekStartKey || job.dateKey
-    );
-  } else {
-    report = createDailyCleaningReportPdf_(config, job.dateKey);
-  }
+  const report =
+    job.type === "monthly_pdf"
+      ? createMonthlyCleaningReportPdf_(config, job.monthKey)
+      : createDailyCleaningReportPdf_(config, job.dateKey);
   const reportConfig = Object.assign({}, config, {
     messagingType:
       job.messagingType === "UPDATE" ? "UPDATE" : "RESPONSE",
   });
 
-  sendMessengerPdfAttachmentToOne_(report.blob, job.senderId, reportConfig);
+  let attachmentSent = false;
+  try {
+    sendMessengerPdfAttachmentToOne_(
+      report.blob,
+      job.senderId,
+      reportConfig
+    );
+    attachmentSent = true;
+  } catch (error) {
+    console.error(`ส่ง PDF เป็นไฟล์แนบไม่สำเร็จ ใช้ลิงก์ Drive แทน: ${error}`);
+  }
 
   const lines = [
-    "✅ จัดทำและส่งไฟล์ PDF แล้ว",
+    attachmentSent ? "✅ จัดทำและส่งไฟล์ PDF แล้ว" : "✅ จัดทำไฟล์ PDF แล้ว",
     report.title,
     "",
     report.summary,
+    "",
+    "📄 เปิดไฟล์จาก Google Drive",
+    report.url,
   ];
   sendMessengerTextToOne_(lines.join("\n"), job.senderId, reportConfig);
 }
 
 function createDailyCleaningReportPdf_(config, dateKey) {
-  const records = fetchCleaningRecords_(config).filter(isApprovedRecord_);
+  const records = fetchCleaningRecords_(config);
   const snapshot = buildCleaningSnapshotForDate_(records, dateKey, config);
   const reportFolder = getCleaningReportFolder_();
   const timestamp = Utilities.formatDate(
@@ -1209,13 +1163,9 @@ function createDailyCleaningReportPdf_(config, dateKey) {
       ]);
     });
     const table = body.appendTable(rows);
-    styleReportTable_(table, {
-      columnWidths: [62, 165, 54, 68, 105],
-    });
+    styleReportTableHeader_(table);
 
-    appendReportSignatureBlock_(body);
-    body.appendPageBreak();
-    body.appendParagraph("ภาคผนวก: ภาพประกอบการตรวจประจำวัน").setHeading(
+    body.appendParagraph("ภาพประกอบการตรวจ").setHeading(
       DocumentApp.ParagraphHeading.HEADING1
     );
     const imageRecords = CLEANING_MESSENGER.ZONES.map(
@@ -1224,7 +1174,7 @@ function createDailyCleaningReportPdf_(config, dateKey) {
     appendReportImages_(
       body,
       imageRecords,
-      config.dailyReportMaxImages,
+      config.reportMaxImages,
       config
     );
     appendReportFooter_(body, config);
@@ -1248,128 +1198,8 @@ function createDailyCleaningReportPdf_(config, dateKey) {
   }
 }
 
-function createWeeklyCleaningReportPdf_(config, dateKey) {
-  const records = fetchCleaningRecords_(config).filter(isApprovedRecord_);
-  const summary = buildWeeklyCleaningSummary_(records, dateKey, config);
-  const reportFolder = getCleaningReportFolder_();
-  const timestamp = Utilities.formatDate(
-    new Date(),
-    config.timeZone,
-    "HHmmss"
-  );
-  const fileName =
-    `cleaning-weekly-${summary.startKey}-${summary.endKey}-${timestamp}.pdf`;
-  const doc = DocumentApp.create(`temp-${fileName}`);
-  const sourceFile = DriveApp.getFileById(doc.getId());
-
-  try {
-    const body = doc.getBody();
-    appendReportTitle_(
-      body,
-      "ตารางบันทึกการปฏิบัติงาน\nทำความสะอาดเขตพื้นที่รับผิดชอบ",
-      `${config.schoolName}\nประจำสัปดาห์ (${formatThaiDateRange_(
-        summary.startKey,
-        summary.endKey
-      )})`
-    );
-    body
-      .appendParagraph(
-        `สรุปผล: บันทึกแล้ว ${summary.checkedSlots}/${summary.totalSlots} รายการ | ` +
-          `คะแนนรวม ${summary.totalScore} คะแนน | ` +
-          `ไม่ผ่าน ${summary.failedRecords.length} รายการ`
-      )
-      .setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-
-    const scoreRows = [
-      ["รายการ / เขตพื้นที่", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "รวม"],
-    ];
-    CLEANING_MESSENGER.ZONES.forEach((zone) => {
-      let hasScore = false;
-      let total = 0;
-      const dayScores = summary.dateKeys.map((currentDateKey) => {
-        const record =
-          summary.recordsByDateZone[`${currentDateKey}|${zone.id}`];
-        const numericScore = record ? Number(record.score) : NaN;
-        if (!Number.isFinite(numericScore)) return "-";
-        hasScore = true;
-        total += numericScore;
-        return String(numericScore);
-      });
-      scoreRows.push([
-        `${zone.name} ${zone.className}`,
-        ...dayScores,
-        hasScore ? String(total) : "-",
-      ]);
-    });
-    styleReportTable_(body.appendTable(scoreRows), {
-      columnWidths: [190, 42, 42, 42, 42, 42, 54],
-    });
-
-    appendReportSignatureBlock_(body);
-    body.appendPageBreak();
-    body
-      .appendParagraph("สรุปเวรผู้รับผิดชอบประจำสัปดาห์")
-      .setHeading(DocumentApp.ParagraphHeading.HEADING1)
-      .setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-    body
-      .appendParagraph(formatThaiDateRange_(summary.startKey, summary.endKey))
-      .setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-    const dutyRows = [["เขต", "ชั้น", "ผู้รับผิดชอบ"]];
-    CLEANING_MESSENGER.ZONES.forEach((zone) => {
-      dutyRows.push([
-        zone.name,
-        zone.className,
-        formatCouncilDutyLine_(summary.dutyByZone[zone.id]).replace(
-          "ผู้รับผิดชอบ: ",
-          ""
-        ),
-      ]);
-    });
-    styleReportTable_(body.appendTable(dutyRows), {
-      columnWidths: [70, 70, 310],
-    });
-
-    body.appendPageBreak();
-    body
-      .appendParagraph("ภาคผนวก: ภาพถ่ายหลักฐานประกอบการตรวจประจำสัปดาห์")
-      .setHeading(DocumentApp.ParagraphHeading.HEADING1);
-    body
-      .appendParagraph(formatThaiDateRange_(summary.startKey, summary.endKey))
-      .setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-    appendReportImages_(
-      body,
-      summary.records,
-      config.weeklyReportMaxImages,
-      config
-    );
-    appendReportFooter_(body, config);
-    doc.saveAndClose();
-
-    const blob = sourceFile.getAs(MimeType.PDF).setName(fileName);
-    const pdfFile = reportFolder.createFile(blob);
-    return {
-      title: `รายงานประจำสัปดาห์ ${formatThaiDateRange_(
-        summary.startKey,
-        summary.endKey
-      )}`,
-      summary:
-        `บันทึกแล้ว ${summary.checkedSlots}/${summary.totalSlots} รายการ — ` +
-        `มีภาพหลักฐาน ${summary.recordsWithImages.length} รายการ`,
-      url: pdfFile.getUrl(),
-      blob: pdfFile.getBlob().setName(fileName),
-      fileId: pdfFile.getId(),
-    };
-  } finally {
-    try {
-      sourceFile.setTrashed(true);
-    } catch (error) {
-      console.error(`ลบเอกสารชั่วคราวไม่สำเร็จ: ${error}`);
-    }
-  }
-}
-
 function createMonthlyCleaningReportPdf_(config, monthKey) {
-  const records = fetchCleaningRecords_(config).filter(isApprovedRecord_);
+  const records = fetchCleaningRecords_(config);
   const summary = buildMonthlyCleaningSummary_(records, monthKey, config);
   const reportFolder = getCleaningReportFolder_();
   const timestamp = Utilities.formatDate(
@@ -1503,68 +1333,6 @@ function buildCleaningSnapshotForDate_(records, dateKey, config) {
     failedRecords: checkedZoneIds
       .map((zoneId) => latestByZone[zoneId])
       .filter(isFailedRecord_),
-  };
-}
-
-function buildWeeklyCleaningSummary_(records, dateKey, config) {
-  const range = getSchoolWeekRange_(dateKey);
-  const dateLookup = {};
-  range.dateKeys.forEach((item) => {
-    dateLookup[item] = true;
-  });
-  const latestByDateZone = {};
-
-  records.forEach((record, index) => {
-    const normalizedDate = normalizeRecordDate_(record.date, config.timeZone);
-    const zoneId = Number(record.zoneId);
-    if (
-      !dateLookup[normalizedDate] ||
-      !Number.isInteger(zoneId) ||
-      zoneId < 1 ||
-      zoneId > CLEANING_MESSENGER.TOTAL_ZONES
-    ) {
-      return;
-    }
-    const key = `${normalizedDate}|${zoneId}`;
-    const candidate = Object.assign({}, record, {
-      _sourceIndex: index,
-      _dateKey: normalizedDate,
-    });
-    if (
-      !latestByDateZone[key] ||
-      compareRecordOrder_(candidate, latestByDateZone[key]) >= 0
-    ) {
-      latestByDateZone[key] = candidate;
-    }
-  });
-
-  const values = Object.keys(latestByDateZone)
-    .map((key) => latestByDateZone[key])
-    .sort((left, right) => {
-      const dateCompare = String(left._dateKey).localeCompare(
-        String(right._dateKey)
-      );
-      return dateCompare || Number(left.zoneId) - Number(right.zoneId);
-    });
-  const numericScores = values
-    .map((record) => Number(record.score))
-    .filter(Number.isFinite);
-  const recordsWithImages = values.filter(
-    (record) => Array.isArray(record.images) && record.images.length
-  );
-
-  return {
-    startKey: range.startKey,
-    endKey: range.endKey,
-    dateKeys: range.dateKeys,
-    recordsByDateZone: latestByDateZone,
-    records: values,
-    recordsWithImages,
-    checkedSlots: values.length,
-    totalSlots: range.dateKeys.length * CLEANING_MESSENGER.TOTAL_ZONES,
-    totalScore: numericScores.reduce((sum, score) => sum + score, 0),
-    failedRecords: values.filter(isFailedRecord_),
-    dutyByZone: getCouncilDutyByZone_(range.startKey),
   };
 }
 
@@ -1766,82 +1534,16 @@ function appendReportTitle_(body, title, subtitle) {
   body.appendHorizontalRule();
 }
 
-function styleReportTable_(table, options) {
-  if (!table || table.getNumRows() < 1) return;
-  const settings = options || {};
-  const columnWidths = Array.isArray(settings.columnWidths)
-    ? settings.columnWidths
-    : [];
-
-  for (let rowIndex = 0; rowIndex < table.getNumRows(); rowIndex += 1) {
-    const row = table.getRow(rowIndex);
-    for (let cellIndex = 0; cellIndex < row.getNumCells(); cellIndex += 1) {
-      const cell = row.getCell(cellIndex);
-      if (rowIndex === 0) cell.setBackgroundColor("#D1FAE5");
-      if (columnWidths[cellIndex]) cell.setWidth(columnWidths[cellIndex]);
-      try {
-        cell.setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER);
-      } catch (error) {
-        console.error(`จัดกึ่งกลางแนวตั้งไม่สำเร็จ: ${error}`);
-      }
-
-      for (let childIndex = 0; childIndex < cell.getNumChildren(); childIndex += 1) {
-        try {
-          const paragraph = cell.getChild(childIndex).asParagraph();
-          paragraph
-            .setAlignment(DocumentApp.HorizontalAlignment.CENTER)
-            .setSpacingBefore(0)
-            .setSpacingAfter(0)
-            .setLineSpacing(1);
-          paragraph
-            .editAsText()
-            .setBold(rowIndex === 0)
-            .setFontFamily("TH Sarabun New")
-            .setFontSize(13);
-        } catch (error) {
-          console.error(`จัดกึ่งกลางข้อความในตารางไม่สำเร็จ: ${error}`);
-        }
-      }
-    }
-  }
-}
-
 function styleReportTableHeader_(table) {
-  styleReportTable_(table);
-}
-
-function appendReportSignatureBlock_(body) {
-  body.appendParagraph("");
-  const signatureTable = body.appendTable([
-    [
-      "ลงชื่อ ..........................................",
-      "ลงชื่อ ..........................................",
-      "ลงชื่อ ..........................................",
-    ],
-    ["(........................................)", "(........................................)", "(........................................)"],
-    [
-      "ประธานนักเรียน",
-      "ครูกิจการและพัฒนานักเรียน",
-      "ผู้อำนวยการโรงเรียน",
-    ],
-  ]);
-  signatureTable.setBorderWidth(0);
-  for (let rowIndex = 0; rowIndex < signatureTable.getNumRows(); rowIndex += 1) {
-    const row = signatureTable.getRow(rowIndex);
-    for (let cellIndex = 0; cellIndex < row.getNumCells(); cellIndex += 1) {
-      const cell = row.getCell(cellIndex);
-      cell.setWidth(150);
-      cell.setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER);
-      const paragraph = cell.getChild(0).asParagraph();
-      paragraph
-        .setAlignment(DocumentApp.HorizontalAlignment.CENTER)
-        .setSpacingBefore(rowIndex === 0 ? 12 : 0)
-        .setSpacingAfter(0);
-      paragraph
-        .editAsText()
-        .setBold(rowIndex === 2)
-        .setFontFamily("TH Sarabun New")
-        .setFontSize(13);
+  if (!table || table.getNumRows() < 1) return;
+  const row = table.getRow(0);
+  for (let index = 0; index < row.getNumCells(); index += 1) {
+    const cell = row.getCell(index);
+    cell.setBackgroundColor("#D1FAE5");
+    try {
+      cell.getChild(0).asParagraph().editAsText().setBold(true);
+    } catch (error) {
+      console.error(`จัดรูปแบบหัวตารางไม่สำเร็จ: ${error}`);
     }
   }
 }
@@ -1850,122 +1552,52 @@ function appendReportImages_(body, records, maxImages, config) {
   let appended = 0;
   records.forEach((record) => {
     if (appended >= maxImages) return;
-    const sourceImages = Array.isArray(record.images)
-      ? record.images.slice(0, 3)
-      : [];
-    const blobs = [];
-    sourceImages.forEach((url) => {
-      if (appended + blobs.length >= maxImages) return;
+    const images = Array.isArray(record.images) ? record.images : [];
+    images.forEach((url) => {
+      if (appended >= maxImages) return;
       const blob = fetchReportImageBlob_(url);
-      if (blob) blobs.push(blob);
-    });
-    if (!blobs.length) return;
-
-    const zone = CLEANING_MESSENGER.ZONES.find(
-      (item) => item.id === Number(record.zoneId)
-    );
-    const dateLabel = thaiDateLabel_(
-      normalizeRecordDate_(record.date, config.timeZone)
-    );
-    const scoreLabel =
-      record.score === "" || record.score === null || record.score === undefined
-        ? "-"
-        : `${record.score}/3`;
-    const heading = body.appendParagraph(
-      `${zone ? `${zone.name} - ${zone.className}` : `เขต ${record.zoneId}`} ` +
-        `(วันที่: ${dateLabel})    คะแนน: ${scoreLabel}    ` +
-        `หมายเหตุ: ${String(record.notes || "-")}`
-    );
-    heading
-      .setSpacingBefore(10)
-      .setSpacingAfter(4)
-      .editAsText()
-      .setBold(true)
-      .setFontFamily("TH Sarabun New")
-      .setFontSize(13);
-
-    const photoTable = body.appendTable([["", "", ""]]);
-    photoTable.setBorderColor("#CBD5E1");
-    photoTable.setBorderWidth(0.5);
-    const row = photoTable.getRow(0);
-    for (let index = 0; index < 3; index += 1) {
-      const cell = row.getCell(index);
-      cell.setWidth(150);
-      cell.setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER);
-      const paragraph = cell.getChild(0).asParagraph();
-      paragraph
-        .setAlignment(DocumentApp.HorizontalAlignment.CENTER)
-        .setSpacingBefore(2)
-        .setSpacingAfter(2);
-      if (!blobs[index]) {
-        paragraph.appendText("ไม่มีรูป").setForegroundColor("#64748B");
-        continue;
-      }
+      if (!blob) return;
+      const zone = CLEANING_MESSENGER.ZONES.find(
+        (item) => item.id === Number(record.zoneId)
+      );
+      body.appendParagraph(
+        `${normalizeRecordDate_(record.date, config.timeZone)} — ` +
+          `${zone ? `${zone.name} ${zone.className}` : `เขต ${record.zoneId}`}`
+      ).setHeading(DocumentApp.ParagraphHeading.HEADING2);
       try {
-        const image = paragraph.appendInlineImage(blobs[index]);
-        const width = Math.max(1, image.getWidth());
-        const height = Math.max(1, image.getHeight());
-        const scale = Math.min(140 / width, 105 / height);
-        image.setWidth(Math.max(1, Math.round(width * scale)));
-        image.setHeight(Math.max(1, Math.round(height * scale)));
+        const image = body.appendImage(blob);
+        const width = image.getWidth();
+        const height = image.getHeight();
+        if (width > 420) {
+          image.setWidth(420);
+          image.setHeight(Math.round((height * 420) / width));
+        }
         appended += 1;
       } catch (error) {
         console.error(`เพิ่มภาพลงรายงานไม่สำเร็จ: ${error}`);
-        paragraph.appendText("เปิดรูปไม่ได้").setForegroundColor("#B91C1C");
       }
-    }
-    body.appendParagraph("").setSpacingAfter(4);
+    });
   });
   if (!appended) body.appendParagraph("ไม่มีภาพประกอบที่เปิดใช้งานได้");
 }
 
 function fetchReportImageBlob_(url) {
-  const source = String(url || "").trim();
-  const dataUrl = source.match(
-    /^data:(image\/(?:jpeg|png|webp));base64,([a-z0-9+/=]+)$/i
-  );
-  if (dataUrl) {
-    if (dataUrl[2].length > CLEANING_MESSENGER.MAX_REPORT_IMAGE_DATA_CHARS) {
-      console.error("ข้ามรูป data URL ที่มีขนาดใหญ่เกินกำหนด");
-      return null;
-    }
-    try {
-      const bytes = Utilities.base64Decode(dataUrl[2]);
-      if (bytes.length > CLEANING_MESSENGER.MAX_REPORT_IMAGE_BYTES) {
-        console.error("ข้ามรูป data URL ที่มีขนาดใหญ่เกินกำหนด");
-        return null;
-      }
-      return Utilities.newBlob(bytes, dataUrl[1], "report-image");
-    } catch (error) {
-      console.error(`อ่านรูปแบบ data URL ไม่สำเร็จ: ${error}`);
-      return null;
-    }
-  }
-  const urlParts = source.match(/^https:\/\/([^/:?#]+)(?:[/:?#]|$)/i);
-  if (!urlParts) return null;
-  const host = String(urlParts[1] || "").toLowerCase().replace(/\.$/, "");
-  if (!(host === "googleusercontent.com" || /\.googleusercontent\.com$/.test(host))) {
-    console.error(`ข้ามโฮสต์รูปภาพที่ไม่ได้รับอนุญาต: ${host || "unknown"}`);
-    return null;
-  }
+  if (!/^https?:\/\//i.test(String(url || ""))) return null;
   const options = {
     method: "get",
-    followRedirects: false,
+    followRedirects: true,
     muteHttpExceptions: true,
   };
+  if (/googleusercontent\.com|google\.com|googleapis\.com/i.test(url)) {
+    options.headers = { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` };
+  }
   try {
-    const response = UrlFetchApp.fetch(source, options);
+    const response = UrlFetchApp.fetch(url, options);
     if (response.getResponseCode() < 200 || response.getResponseCode() >= 300) {
       return null;
     }
     const blob = response.getBlob();
-    const contentType = String(blob.getContentType() || "").toLowerCase();
-    if (!/^image\/(?:jpeg|png|webp)$/.test(contentType)) return null;
-    if (blob.getBytes().length > CLEANING_MESSENGER.MAX_REPORT_IMAGE_BYTES) {
-      console.error("ข้ามรูปจาก URL ที่มีขนาดใหญ่เกินกำหนด");
-      return null;
-    }
-    return blob;
+    return /^image\//i.test(blob.getContentType()) ? blob : null;
   } catch (error) {
     console.error(`โหลดภาพรายงานไม่สำเร็จ: ${error}`);
     return null;
@@ -2099,14 +1731,6 @@ function createDailyCleaningPdfNow() {
   return report.url;
 }
 
-function createWeeklyCleaningPdfNow() {
-  const config = getCleaningMessengerConfig_();
-  const dateKey = dateKeyInTimeZone_(new Date(), config.timeZone);
-  const report = createWeeklyCleaningReportPdf_(config, dateKey);
-  console.log(report.url);
-  return report.url;
-}
-
 function createMonthlyCleaningPdfNow() {
   const config = getCleaningMessengerConfig_();
   const monthKey = dateKeyInTimeZone_(new Date(), config.timeZone).slice(0, 7);
@@ -2124,8 +1748,6 @@ function createMonthlyCleaningPdfNow() {
  * - ตารางสัปดาห์หน้า
  * - ตารางสัปดาห์ 1
  * - ตารางเดือนนี้
- * - PDF วันนี้
- * - PDF สัปดาห์นี้
  * - เมนู
  */
 function handleCleaningMessengerCommand_(text, senderId, config, metadata) {
@@ -2136,16 +1758,7 @@ function handleCleaningMessengerCommand_(text, senderId, config, metadata) {
   }
 
   const command = parseCleaningMessengerCommand_(text);
-  if (
-    command.type === "daily_pdf" ||
-    command.type === "weekly_pdf" ||
-    command.type === "monthly_pdf"
-  ) {
-    const todayKey = dateKeyInTimeZone_(new Date(), config.timeZone);
-    const requestedDateKey =
-      command.type === "weekly_pdf"
-        ? addDaysToDateKey_(todayKey, Number(command.weekOffset || 0) * 7)
-        : todayKey;
+  if (command.type === "daily_pdf" || command.type === "monthly_pdf") {
     const queued = enqueueCleaningReportJob_(
       command.type,
       senderId,
@@ -2153,11 +1766,6 @@ function handleCleaningMessengerCommand_(text, senderId, config, metadata) {
       {
         messageId: metadata && metadata.messageId,
         messagingType: "RESPONSE",
-        dateKey: requestedDateKey,
-        weekStartKey:
-          command.type === "weekly_pdf"
-            ? getSchoolWeekRange_(requestedDateKey).startKey
-            : undefined,
       }
     );
     sendMessengerReply_(
@@ -2222,19 +1830,6 @@ function parseCleaningMessengerCommand_(text) {
     )
   ) {
     return { type: "daily_pdf" };
-  }
-
-  if (
-    /(pdf.*(สัปดาห์นี้|สัปดาห์หน้า|สัปดาห์ก่อน|สัปดาห์ที่แล้ว|ประจำสัปดาห์|รายสัปดาห์)|(สัปดาห์นี้|สัปดาห์หน้า|สัปดาห์ก่อน|สัปดาห์ที่แล้ว|ประจำสัปดาห์|รายสัปดาห์).*pdf|ไฟล์.*(สัปดาห์นี้|สัปดาห์หน้า|สัปดาห์ก่อน|สัปดาห์ที่แล้ว|ประจำสัปดาห์|รายสัปดาห์)|(ส่ง|ขอ).*รายงาน.*(ประจำสัปดาห์|รายสัปดาห์))/i.test(
-      normalized
-    )
-  ) {
-    const weekOffset = /(สัปดาห์หน้า)/.test(normalized)
-      ? 1
-      : /(สัปดาห์ก่อน|สัปดาห์ที่แล้ว)/.test(normalized)
-      ? -1
-      : 0;
-    return { type: "weekly_pdf", weekOffset };
   }
 
   if (
@@ -2492,25 +2087,6 @@ function addDaysToDateKey_(dateKey, days) {
   return Utilities.formatDate(date, "UTC", "yyyy-MM-dd");
 }
 
-function getSchoolWeekRange_(dateKey) {
-  const parts = String(dateKey).split("-").map(Number);
-  const anchor = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
-  const weekday = anchor.getUTCDay();
-  const daysFromMonday = weekday === 0 ? 6 : weekday - 1;
-  const monday = new Date(anchor.getTime());
-  monday.setUTCDate(monday.getUTCDate() - daysFromMonday);
-  const startKey = Utilities.formatDate(monday, "UTC", "yyyy-MM-dd");
-  const dateKeys = [];
-  for (let index = 0; index < 5; index += 1) {
-    dateKeys.push(addDaysToDateKey_(startKey, index));
-  }
-  return {
-    startKey,
-    endKey: dateKeys[dateKeys.length - 1],
-    dateKeys,
-  };
-}
-
 function formatThaiDateRange_(startKey, endKey) {
   const start = String(startKey).split("-").map(Number);
   const end = String(endKey).split("-").map(Number);
@@ -2578,8 +2154,6 @@ function buildCleaningMessengerHelpMessage_() {
     "• ตารางเดือนนี้",
     "• สรุปเดือนนี้",
     "• PDF วันนี้",
-    "• PDF สัปดาห์นี้",
-    "• PDF สัปดาห์หน้า",
     "• PDF เดือนนี้",
     "• เมนู",
   ].join("\n");
@@ -2623,6 +2197,133 @@ function splitMessengerText_(message, limit) {
 }
 
 /**
+ * ไฟล์ PDF รายงานฉบับเต็ม (ทุกสัปดาห์) ต่อภาคเรียน เก็บบน Google Drive ลิงก์คงที่
+ * - prepareReportPdf : สร้างไฟล์ที่ตั้งแชร์ "ใครมีลิงก์ก็ดูได้" (ถ้ายังไม่มี) เพื่อให้รู้ลิงก์ก่อนสร้าง QR
+ * - saveReportPdf    : อัปโหลด PDF ไปแทนที่เนื้อหาไฟล์เดิม (ลิงก์ไม่เปลี่ยน)
+ * - getReportPdfLink : อ่านลิงก์และสถานะ
+ * รันฟังก์ชัน authorizeReportPdf() หนึ่งครั้งในตัวแก้ไขเพื่ออนุมัติสิทธิ์ Drive
+ */
+const REPORT_PDF_PREFIX = "REPORT_PDF_";
+const REPORT_PDF_MAX_BYTES = 36 * 1024 * 1024;
+const REPORT_PDF_PLACEHOLDER =
+  "%PDF-1.4\n1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>\nendobj\n4 0 obj\n<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>\nendobj\n5 0 obj\n<</Length 111>>\nstream\nBT /F1 20 Tf 60 780 Td (Report file is being prepared.) Tj 0 -30 Td (Please scan again in a few minutes.) Tj ET\nendstream\nendobj\nxref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000054 00000 n \n0000000105 00000 n \n0000000217 00000 n \n0000000280 00000 n \ntrailer\n<</Size 6/Root 1 0 R>>\nstartxref\n440\n%%EOF";
+
+function authorizeReportPdf() {
+  DriveApp.getRootFolder().getName();
+  UrlFetchApp.getRequest("https://www.googleapis.com/drive/v3/about");
+  return "อนุมัติสิทธิ์แล้ว";
+}
+
+function reportPdfParams_(term, year) {
+  const t = String(term || "");
+  const y = String(year || "");
+  if (!/^[12]$/.test(t) || !/^\d{4}$/.test(y)) {
+    throw new Error("ภาคเรียนหรือปีการศึกษาไม่ถูกต้อง");
+  }
+  return {
+    key: REPORT_PDF_PREFIX + y + "_" + t,
+    name: "รายงานตรวจเวร_ภาคเรียนที่" + t + "_ปี" + y + "_ฉบับเต็ม.pdf",
+  };
+}
+
+function getReportPdfFile_(key) {
+  const id = PropertiesService.getScriptProperties().getProperty(key);
+  if (!id) return null;
+  try {
+    const file = DriveApp.getFileById(id);
+    return file.isTrashed() ? null : file;
+  } catch (error) {
+    return null;
+  }
+}
+
+function reportPdfInfo_(file) {
+  return {
+    url: "https://drive.google.com/file/d/" + file.getId() + "/view",
+    size: file.getSize(),
+    updatedAt: file.getLastUpdated().getTime(),
+    ready: file.getSize() > 2000,
+  };
+}
+
+function createReportPdfFile_(params) {
+  const file = DriveApp.createFile(
+    Utilities.newBlob(REPORT_PDF_PLACEHOLDER, "application/pdf", params.name)
+  );
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  PropertiesService.getScriptProperties().setProperty(params.key, file.getId());
+  return file;
+}
+
+function handleReportPdfGet_(term, year) {
+  try {
+    const params = reportPdfParams_(term, year);
+    const file = getReportPdfFile_(params.key);
+    return createJsonTextOutput_({
+      status: "success",
+      data: file ? reportPdfInfo_(file) : null,
+    });
+  } catch (error) {
+    return createJsonTextOutput_({
+      status: "error",
+      message: String((error && error.message) || error),
+    });
+  }
+}
+
+function handleReportPdfPost_(payload) {
+  if (typeof requireRole_ === "function") {
+    const denied = requireRole_(payload, ["admin"]);
+    if (denied) return denied;
+  }
+  try {
+    const params = reportPdfParams_(payload.term, payload.year);
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try {
+      let file = getReportPdfFile_(params.key);
+      if (!file) file = createReportPdfFile_(params);
+      if (payload.action === "saveReportPdf") {
+        const bytes = Utilities.base64Decode(String(payload.data || ""));
+        if (
+          bytes.length < 2000 ||
+          bytes.length > REPORT_PDF_MAX_BYTES ||
+          bytes[0] !== 37 || bytes[1] !== 80 || bytes[2] !== 68 || bytes[3] !== 70
+        ) {
+          throw new Error("ไฟล์ PDF ไม่ถูกต้องหรือมีขนาดเกินกำหนด");
+        }
+        const response = UrlFetchApp.fetch(
+          "https://www.googleapis.com/upload/drive/v3/files/" +
+            file.getId() +
+            "?uploadType=media&supportsAllDrives=true",
+          {
+            method: "patch",
+            contentType: "application/pdf",
+            payload: Utilities.newBlob(bytes, "application/pdf"),
+            headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken() },
+            muteHttpExceptions: true,
+          }
+        );
+        if (response.getResponseCode() >= 300) {
+          throw new Error("อัปโหลดไป Drive ไม่สำเร็จ (" + response.getResponseCode() + ")");
+        }
+      }
+      return createJsonTextOutput_({
+        status: "success",
+        data: reportPdfInfo_(DriveApp.getFileById(file.getId())),
+      });
+    } finally {
+      lock.releaseLock();
+    }
+  } catch (error) {
+    return createJsonTextOutput_({
+      status: "error",
+      message: String((error && error.message) || error),
+    });
+  }
+}
+
+/**
  * Meta webhook routing helpers.
  *
  * Add maybeHandleMetaWebhookGet(e) at the beginning of the existing doGet(e),
@@ -2633,6 +2334,12 @@ function maybeHandleMetaWebhookGet(e) {
   const parameters = (e && e.parameter) || {};
   if (parameters.action === "getCouncilSchedule") {
     return handleCouncilDutyScheduleGet_(parameters.key);
+  }
+  if (parameters.action === "getReportConfig") {
+    return handleReportConfigGet_();
+  }
+  if (parameters.action === "getReportPdfLink") {
+    return handleReportPdfGet_(parameters.term, parameters.year);
   }
   if (!parameters["hub.mode"]) return null;
 
@@ -2656,6 +2363,12 @@ function maybeHandleMetaWebhookPost(e) {
   }
   if (payload && payload.action === "saveCouncilSchedule") {
     return handleCouncilDutySchedulePost_(payload);
+  }
+  if (payload && payload.action === "saveReportConfig") {
+    return handleReportConfigPost_(payload);
+  }
+  if (payload && (payload.action === "prepareReportPdf" || payload.action === "saveReportPdf")) {
+    return handleReportPdfPost_(payload);
   }
   if (!payload || payload.object !== "page" || !Array.isArray(payload.entry)) {
     return null;
@@ -2754,4 +2467,101 @@ function approvePendingMessengerRecipients() {
   );
   properties.deleteProperty(CLEANING_MESSENGER.PENDING_RECIPIENTS_PROPERTY);
   console.log(`อนุมัติ PSID แล้ว ${pending.length} รายการ`);
+}
+
+// ---------------------------------------------------------------------------
+// ตั้งค่ารายงานกลาง (ชื่อผู้ลงนาม ภาคเรียน ตราโรงเรียน) - ซิงก์ทุกเครื่อง
+// เก็บในแผ่นงานชื่อ "ReportConfig" คอลัมน์: key | index | value
+// ---------------------------------------------------------------------------
+
+const REPORT_CONFIG_SHEET = "ReportConfig";
+const REPORT_CONFIG_CHUNK = 40000;
+const REPORT_CONFIG_MAX_LOGO = 400000;
+const REPORT_CONFIG_FIELDS = ["president", "teacher", "director", "headStudentAffairs", "term", "year", "semesterStart"];
+
+function getReportConfigSheet_() {
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = spreadsheet.getSheetByName(REPORT_CONFIG_SHEET);
+  if (!sheet) {
+    sheet = spreadsheet.insertSheet(REPORT_CONFIG_SHEET);
+    sheet.getRange(1, 1, 1, 3).setValues([["key", "index", "value"]]);
+  }
+  return sheet;
+}
+
+function handleReportConfigGet_() {
+  try {
+    const sheet = getReportConfigSheet_();
+    const rows = sheet.getDataRange().getValues().slice(1);
+    let settings = null;
+    let updatedAt = 0;
+    const logoParts = [];
+    rows.forEach(function (row) {
+      const key = String(row[0]);
+      if (key === "settings") {
+        try {
+          settings = JSON.parse(String(row[2]));
+        } catch (error) {
+          settings = null;
+        }
+      } else if (key === "updatedAt") {
+        updatedAt = Number(row[2]) || 0;
+      } else if (key === "logo") {
+        logoParts[Number(row[1])] = String(row[2]);
+      }
+    });
+    if (!settings && !updatedAt) {
+      return createJsonTextOutput_({ status: "success", data: null });
+    }
+    return createJsonTextOutput_({
+      status: "success",
+      data: { settings: settings || {}, logo: logoParts.join(""), updatedAt: updatedAt },
+    });
+  } catch (error) {
+    return createJsonTextOutput_({ status: "error", message: String((error && error.message) || error) });
+  }
+}
+
+function handleReportConfigPost_(payload) {
+  if (typeof requireRole_ === "function") {
+    const denied = requireRole_(payload, ["admin"]);
+    if (denied) return denied;
+  }
+  try {
+    const input = payload.settings;
+    if (!input || typeof input !== "object") throw new Error("ข้อมูลไม่ถูกต้อง");
+    const settings = {};
+    REPORT_CONFIG_FIELDS.forEach(function (field) {
+      const value = input[field];
+      settings[field] = typeof value === "string" ? value.slice(0, 200) : "";
+    });
+    const logo = typeof payload.logo === "string" ? payload.logo : "";
+    if (logo && !/^data:image\/(png|jpeg|webp);base64,/.test(logo)) {
+      throw new Error("รูปแบบตราโรงเรียนไม่ถูกต้อง");
+    }
+    if (logo.length > REPORT_CONFIG_MAX_LOGO) {
+      throw new Error("ตราโรงเรียนมีขนาดใหญ่เกินกำหนด");
+    }
+    const updatedAt = Number(payload.updatedAt) || Date.now();
+    const rows = [
+      ["settings", 0, JSON.stringify(settings)],
+      ["updatedAt", 0, String(updatedAt)],
+    ];
+    for (let i = 0; i * REPORT_CONFIG_CHUNK < logo.length; i++) {
+      rows.push(["logo", i, logo.slice(i * REPORT_CONFIG_CHUNK, (i + 1) * REPORT_CONFIG_CHUNK)]);
+    }
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      const sheet = getReportConfigSheet_();
+      const last = sheet.getLastRow();
+      if (last > 1) sheet.getRange(2, 1, last - 1, 3).clearContent();
+      sheet.getRange(2, 1, rows.length, 3).setValues(rows);
+    } finally {
+      lock.releaseLock();
+    }
+    return createJsonTextOutput_({ status: "success", updatedAt: updatedAt });
+  } catch (error) {
+    return createJsonTextOutput_({ status: "error", message: String((error && error.message) || error) });
+  }
 }
