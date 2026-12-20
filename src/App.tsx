@@ -18,6 +18,7 @@ import {
   StaffApp46,
   StaffLoginForm,
   saveAttendance46,
+  logInspection46,
   useHolidays46,
 } from "./Duty46";
 import {
@@ -71,6 +72,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { Char, StepHeader } from "./ui3d";
+import CouncilActivity46 from "./CouncilActivity46";
 import PublicDashboard from "./PublicDashboard";
 import CouncilOverviewCard from "./CouncilOverviewCard";
 import {
@@ -128,7 +130,8 @@ type AppTab =
   | "report"
   | "users"
   | "data46"
-  | "eval46";
+  | "eval46"
+  | "council46";
 
 type LoginMode = "student" | "admin" | "staff";
 
@@ -1236,6 +1239,16 @@ export default function App() {
                     <Settings className="w-4 h-4" /> ตั้งค่า
                   </button>
                   <button
+                    onClick={() => setActiveTab("council46")}
+                    className={`px-2 lg:px-3 py-2 flex items-center gap-1.5 lg:gap-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
+                      activeTab === "council46"
+                        ? "bg-white text-emerald-700 shadow-sm"
+                        : "text-emerald-50 hover:bg-emerald-600/60"
+                    }`}
+                  >
+                    <Users className="w-4 h-4" /> สภา
+                  </button>
+                  <button
                     onClick={() => setActiveTab("eval46")}
                     className={`px-2 lg:px-3 py-2 flex items-center gap-1.5 lg:gap-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
                       activeTab === "eval46"
@@ -1342,6 +1355,9 @@ export default function App() {
               </div>
             )}
             {user.role === "admin" && (activeTab === "users" || activeTab === "data46") && settingsTab !== "passwords" && <AdminData46 key={settingsTab} initialTable={settingsTab} hideTabs />}
+            {user.role === "admin" && activeTab === "council46" && (
+              <CouncilActivity46 inspections={inspections} />
+            )}
             {user.role === "admin" && activeTab === "eval46" && (
               <ProjectEvaluation46 inspections={inspections} />
             )}
@@ -1434,6 +1450,17 @@ export default function App() {
             >
               <Settings className="w-6 h-6 mb-1" />
               <span className="text-[10px]">ตั้งค่า</span>
+            </button>
+            <button
+              onClick={() => setActiveTab("council46")}
+              className={`flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 ${
+                activeTab === "council46"
+                  ? "nav-3d-active font-bold"
+                  : "text-slate-400"
+              }`}
+            >
+              <Users className="w-6 h-6 mb-1" />
+              <span className="text-[10px]">สภา</span>
             </button>
             <button
               onClick={() => setActiveTab("eval46")}
@@ -1869,6 +1896,11 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
       const result = await response.json();
 
       if (result.status === "success") {
+        try {
+          await logInspection46(payload.id.toString(), formData.date, parseInt(formData.zoneId));
+        } catch {
+          // ไม่กระทบผลตรวจ แค่ไม่มีชื่อผู้บันทึก
+        }
         if (attendance) {
           try {
             await saveAttendance46(

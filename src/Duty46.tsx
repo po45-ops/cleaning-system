@@ -50,6 +50,7 @@ export type Data46 = {
   ack: Ack46[];
   students?: Student46[];
   passwordSet?: { teacher: boolean; director: boolean };
+  inspLog?: { id: string; date: string; zoneId: number; by: string; verified: boolean }[];
 };
 export type Inspection46 = { date: string; zoneId: string | number; score: string | number | null; status: string };
 
@@ -133,7 +134,7 @@ export const useHolidays46 = (): Set<string> => {
 
 // ---------------------------------------------------------------- dates
 export const todayKey = () => formatDateKey(new Date());
-const addDays = (key: string, n: number) => {
+export const addDays = (key: string, n: number) => {
   const d = parseLocalDate(key);
   d.setDate(d.getDate() + n);
   return formatDateKey(d);
@@ -143,9 +144,9 @@ export const weekStartOf = (key: string) => {
   const dow = d.getDay();
   return addDays(key, dow === 0 ? -6 : 1 - dow);
 };
-const thaiDate = (key: string) =>
+export const thaiDate = (key: string) =>
   parseLocalDate(key).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" });
-const schoolDays = (from: string, to: string, holidays: Set<string>) => {
+export const schoolDays = (from: string, to: string, holidays: Set<string>) => {
   const out: string[] = [];
   for (let k = from; k <= to; k = addDays(k, 1)) {
     const dow = parseLocalDate(k).getDay();
@@ -323,8 +324,19 @@ export function AttendanceCheck({
   );
 }
 
+const currentCouncilId = () => {
+  try {
+    const u = JSON.parse(localStorage.getItem("cleaning_auth_user") || "null") as { role?: string; id?: string } | null;
+    return u && u.role === "student" ? String(u.id || "") : u?.role === "admin" ? "admin" : "";
+  } catch {
+    return "";
+  }
+};
 export const saveAttendance46 = (date: string, zoneId: number, v: { total: number; absentIds: string[] }) =>
-  api46("saveAttendance46", { date, zoneId, total: v.total, absentIds: v.absentIds }).then(() => invalidate46());
+  api46("saveAttendance46", { date, zoneId, total: v.total, absentIds: v.absentIds, councilId: currentCouncilId() }).then(() => invalidate46());
+/** บันทึกว่าใครเป็นคนส่งผลตรวจรายการนี้ (ใช้ดูว่าสภาแต่ละกลุ่มตรวจจริงกี่ครั้ง) */
+export const logInspection46 = (inspectionId: string, date: string, zoneId: number) =>
+  api46("logInspection46", { inspectionId, date, zoneId, councilId: currentCouncilId() }).then(() => invalidate46());
 
 // ---------------------------------------------------------------- ตัวช่วยคำนวณ
 const latestByDayZone = (inspections: Inspection46[], from: string, to: string) => {
