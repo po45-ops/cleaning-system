@@ -75,6 +75,7 @@ import { Char, StepHeader } from "./ui3d";
 import CouncilActivity46 from "./CouncilActivity46";
 import Certificates46 from "./Certificates46";
 import MonthlyScore46 from "./MonthlyScore46";
+import CouncilAccountCards from "./CouncilAccountCards";
 import PublicDashboard from "./PublicDashboard";
 import CouncilOverviewCard from "./CouncilOverviewCard";
 import {
@@ -6080,29 +6081,13 @@ function UserManagement({
             {isSaving ? "กำลังบันทึก..." : "เพิ่ม / เปลี่ยนรหัส"}
           </button>
         </form>
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:hidden">
-          {credentials.map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-1 rounded-xl border border-slate-200 bg-white py-1.5 pl-3 pr-1.5">
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-bold text-slate-700">{c.id}</span>
-                <span className="flex items-center gap-1 text-[11px] text-emerald-700">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> ตั้งรหัสแล้ว
-                </span>
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!window.confirm(`ต้องการลบรหัสของบัญชี ${c.id} ใช่หรือไม่?\nบัญชีนี้จะเข้าสู่ระบบไม่ได้จนกว่าจะตั้งรหัสใหม่`)) return;
-                  setCredentials((current) => current.filter((user) => user.id !== c.id));
-                }}
-                aria-label={`ลบบัญชี ${c.id}`}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-red-500 hover:bg-red-50"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </li>
-          ))}
-        </ul>
+        <CouncilAccountCards
+          ids={credentials.map((c) => c.id)}
+          onDelete={(id) => {
+            if (!window.confirm(`ต้องการลบรหัสของบัญชี ${id} ใช่หรือไม่?\nบัญชีนี้จะเข้าสู่ระบบไม่ได้จนกว่าจะตั้งรหัสใหม่`)) return;
+            setCredentials((current) => current.filter((user) => user.id !== id));
+          }}
+        />
         <div className="hidden overflow-x-auto rounded-2xl border border-slate-200/80 lg:block">
           <table className="w-full min-w-[560px] bg-white text-left">
             <thead>

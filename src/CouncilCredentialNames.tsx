@@ -38,7 +38,7 @@ const readRosterNames = (accountId: string): string[] => {
   }
 };
 
-const readGroupMembers = (accountId: string): string[] => {
+export const readGroupMembers = (accountId: string): string[] => {
   const fromRoster = readRosterNames(accountId);
   if (fromRoster.length > 0) return fromRoster;
   try {
@@ -122,6 +122,63 @@ const setRowNote = (row: HTMLElement, text: string, ok: boolean): void => {
   note.textContent = text;
   note.className = `mt-1 text-xs ${ok ? "text-emerald-600" : "text-amber-600"}`;
 };
+
+/** บันทึกรายชื่อสมาชิกกลุ่ม (ใช้ทั้งตารางในคอมและการ์ดในมือถือ) */
+export const saveCouncilMembers = (accountId: string, raw: string): { ok: boolean; text: string } => {
+  const names = raw
+    .split(/[,،\n]/)
+    .map((name) => name.trim())
+    .filter(Boolean);
+  try {
+    const roster = JSON.parse(localStorage.getItem(ROSTER_KEY) || "{}") as Record<string, string[]>;
+    roster[accountId] = names;
+    localStorage.setItem(ROSTER_KEY, JSON.stringify(roster));
+    window.dispatchEvent(new Event("council-roster-updated"));
+    return { ok: true, text: "บันทึกรายชื่อแล้ว (กำลังซิงก์ขึ้นเซิร์ฟเวอร์)" };
+  } catch {
+    return { ok: false, text: "บันทึกรายชื่อไม่สำเร็จ" };
+  }
+};
+
+/** ตั้งรหัสบัญชีสภาบนเซิร์ฟเวอร์ */
+export const setCouncilPassword = async (accountId: string, password: string): Promise<{ ok: boolean; text: string }> => {
+  if (password.length < 6) return { ok: false, text: "รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร" };
+  if (!getServerToken()) return { ok: false, text: "ต้องเข้าสู่ระบบแอดมินด้วยรหัสบนเซิร์ฟเวอร์ก่อน (ออกแล้วเข้าใหม่)" };
+  try {
+    const response = await fetch(DATA_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "setPassword", role: "student", id: accountId, newPassword: password }),
+    });
+    const result = (await response.json()) as { status?: string; message?: string };
+    if (result.status === "success") {
+      if (revealedPasswords) revealedPasswords[accountId] = password;
+      return { ok: true, text: "ตั้งรหัสใหม่แล้ว ใช้ได้ทุกเครื่อง" };
+    }
+    return { ok: false, text: result.message || "ตั้งรหัสไม่สำเร็จ" };
+  } catch {
+    return { ok: false, text: "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้" };
+  }
+};
+
+/** ดึงรหัสทั้งหมดมาแสดงชั่วคราว (ไม่เก็บลงเครื่อง) */
+export const fetchCouncilPasswords = async (): Promise<{ ok: boolean; text: string; passwords?: Record<string, string> }> => {
+  if (!getServerToken()) return { ok: false, text: "ต้องเข้าสู่ระบบแอดมินด้วยรหัสบนเซิร์ฟเวอร์ก่อน (ออกแล้วเข้าใหม่)" };
+  try {
+    const response = await fetch(DATA_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "listCouncilPasswords" }),
+    });
+    const result = (await response.json()) as { status?: string; message?: string; passwords?: Record<string, string> };
+    if (result.status === "success" && result.passwords) return { ok: true, text: "", passwords: result.passwords };
+    return { ok: false, text: result.message || "แสดงรหัสไม่สำเร็จ" };
+  } catch {
+    return { ok: false, text: "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้" };
+  }
+};
+
+export const councilGroupNumber = (accountId: string) => OWNER_BY_ACCOUNT.get(accountId.toLowerCase())?.groupNumber ?? 0;
 
 const saveMembers = (accountId: string, row: HTMLElement, raw: string): void => {
   const names = raw
