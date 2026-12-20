@@ -6,7 +6,7 @@
  *   3) ห้องพัฒนาดีเด่น (เทียบภาคเรียนที่ 1)  4) สภานักเรียนตรวจเวรดีเด่น (ตรวจเอง 80% ขึ้นไป)
  * ระบบคิดผู้ได้รับจากข้อมูลจริง แอดมินตรวจ/แก้ข้อความ/ติ๊กออกได้ก่อนพิมพ์
  */
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Award, Printer, RefreshCw } from "lucide-react";
 import { parseLocalDate } from "./date-utils";
@@ -24,10 +24,49 @@ type Cert = {
   recipient: string;
   members?: string;
   detail: string;
+  period: string;
   include: boolean;
 };
 
-const FRAME = "/cleaning-system/img/cert-frame.webp";
+const FRAME = "/cleaning-system/img/cert-frame-v2.webp";
+
+// ชื่อชั้นแบบเต็ม (ทางการ) เช่น ม.2 -> มัธยมศึกษาปีที่ 2
+const fullGrade = (g: string) =>
+  g.replace(/^ป\.\s*/, "ประถมศึกษาปีที่ ").replace(/^ม\.\s*/, "มัธยมศึกษาปีที่ ");
+
+// แถบโบว์ (วาดเป็นเวกเตอร์ คมชัดทุกขนาด วางตำแหน่งได้แม่นยำ)
+function Ribbon({ text }: { text: string }) {
+  // id ไม่ซ้ำกันในแต่ละใบ (ถ้าซ้ำ ตอนพิมพ์สีโบว์จะหาย)
+  const u = useId().replace(/:/g, "");
+  return (
+    <div className="cert46-ribbon">
+      <svg viewBox="0 0 600 130" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id={`c46g${u}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#1f9d5c" />
+            <stop offset="1" stopColor="#0b6b3a" />
+          </linearGradient>
+          <linearGradient id={`c46d${u}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#11713f" />
+            <stop offset="1" stopColor="#064e2b" />
+          </linearGradient>
+          <linearGradient id={`c46gold${u}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#f7dc7a" />
+            <stop offset="0.5" stopColor="#c9961a" />
+            <stop offset="1" stopColor="#f2cf5b" />
+          </linearGradient>
+        </defs>
+        <path d="M8 52 L92 46 L92 116 L8 120 L34 86 Z" fill={`url(#c46d${u})`} stroke={`url(#c46gold${u})`} strokeWidth="5" strokeLinejoin="round" />
+        <path d="M592 52 L508 46 L508 116 L592 120 L566 86 Z" fill={`url(#c46d${u})`} stroke={`url(#c46gold${u})`} strokeWidth="5" strokeLinejoin="round" />
+        <path d="M70 100 L92 116 L92 96 Z" fill="#053d22" />
+        <path d="M530 100 L508 116 L508 96 Z" fill="#053d22" />
+        <path d="M70 34 Q300 4 530 34 L530 100 Q300 70 70 100 Z" fill={`url(#c46g${u})`} stroke={`url(#c46gold${u})`} strokeWidth="5" strokeLinejoin="round" />
+        <path d="M86 44 Q300 16 514 44" fill="none" stroke="#f7dc7a" strokeOpacity="0.55" strokeWidth="2" />
+      </svg>
+      <span>{text}</span>
+    </div>
+  );
+}
 const PROJECT = "โครงงานคุณธรรม 4+6 \u201Cไตรธารใสปิ๊ง เวรเช้าไม่เท\u201D";
 const BASELINE: [string, string] = ["2026-05-01", "2026-10-15"];
 const PREFS_KEY = "cert46_prefs";
@@ -37,7 +76,19 @@ const thaiLongDate = (key: string) => {
   const month = d.toLocaleDateString("th-TH", { month: "long" });
   return `${d.getDate()} ${month} พ.ศ. ${d.getFullYear() + 543}`;
 };
-const thaiShort = (key: string) => parseLocalDate(key).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" });
+// ช่วงวันของสัปดาห์ เช่น 14 - 18 ธันวาคม 2569 (ข้ามเดือนจะเขียนเดือนทั้งสองฝั่ง)
+const thaiRange = (a: string, b: string) => {
+  const d1 = parseLocalDate(a), d2 = parseLocalDate(b);
+  const m = (d: Date) => d.toLocaleDateString("th-TH", { month: "long" });
+  const y = (d: Date) => d.getFullYear() + 543;
+  if (d1.getMonth() === d2.getMonth()) return `${d1.getDate()} - ${d2.getDate()} ${m(d2)} ${y(d2)}`;
+  return `${d1.getDate()} ${m(d1)}${y(d1) !== y(d2) ? ` ${y(d1)}` : ""} - ${d2.getDate()} ${m(d2)} ${y(d2)}`;
+};
+// ชื่อกลุ่มสภา เช่น สภา03 -> คณะกรรมการสภานักเรียน กลุ่มที่ 3
+const councilName = (account: string) => {
+  const n = account.match(/\d+/);
+  return n ? `คณะกรรมการสภานักเรียน กลุ่มที่ ${Number(n[0])}` : `คณะกรรมการสภานักเรียน ${account}`;
+};
 
 const readPrefs = (): { teacher?: string; startNo?: number; from?: string } => {
   try {
@@ -53,7 +104,7 @@ const useCertFonts = () => {
     const l = document.createElement("link");
     l.id = "cert46-fonts";
     l.rel = "stylesheet";
-    l.href = "https://fonts.googleapis.com/css2?family=Charm:wght@700&family=Sarabun:wght@400;600;700&display=swap";
+    l.href = "https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap";
     document.head.appendChild(l);
   }, []);
 };
@@ -78,7 +129,7 @@ function CertCard({
   return (
     <div className="cert46-card" data-kind={c.kind}>
       <img src={FRAME} alt="" className="cert46-frame" />
-      <div className="cert46-ribbon">{weekly ? "บัตรชมเชย" : "เกียรติบัตร"}</div>
+      <Ribbon text={weekly ? "บัตรชมเชย" : "เกียรติบัตร"} />
       {!weekly && no && <div className="cert46-no">ที่ {no}</div>}
       <div className="cert46-body">
         {logo && <img src={logo} alt="" className="cert46-logo" />}
@@ -86,13 +137,21 @@ function CertCard({
         <div className="cert46-line">{weekly ? "ขอชื่นชม" : "มอบเกียรติบัตรฉบับนี้ไว้เพื่อแสดงว่า"}</div>
         <div className="cert46-name">{c.recipient}</div>
         {c.members && <div className="cert46-members">{c.members}</div>}
-        <div className="cert46-award">{c.award}</div>
+        <div className="cert46-award">
+          <span className="cert46-pre">ได้รับรางวัล</span> {c.award}
+        </div>
         <div className="cert46-detail">{c.detail}</div>
+        <div className="cert46-detail">{c.period}</div>
         <div className="cert46-detail">{PROJECT}</div>
         {!weekly && <div className="cert46-line">ขอให้มีความสุข ความเจริญ และเป็นแบบอย่างที่ดีต่อไป</div>}
-        <div className="cert46-date">ให้ไว้ ณ วันที่ {thaiLongDate(date)}</div>
+        {!weekly && <div className="cert46-date">ให้ไว้ ณ วันที่ {thaiLongDate(date)}</div>}
         {weekly ? (
-          <div className="cert46-from">สภานักเรียนโรงเรียนไตรธารวิทยา</div>
+          <div className="cert46-signs cert46-signs-one">
+            <div>
+              <div className="cert46-signline" />
+              <div className="cert46-from">สภานักเรียนโรงเรียนไตรธารวิทยา</div>
+            </div>
+          </div>
         ) : (
           <div className="cert46-signs">
             <div>
@@ -138,8 +197,9 @@ const buildCandidates = (
       key: `w-${z.zone}`,
       kind: "weekly",
       award: "เขตใสปิ๊งประจำสัปดาห์",
-      recipient: `นักเรียนชั้น ${z.grade} (เขต ${z.zone})`,
-      detail: `สัปดาห์ ${thaiShort(week)} - ${thaiShort(wEnd)} คะแนนเวรเฉลี่ยร้อยละ ${z.percent}`,
+      recipient: `นักเรียนชั้น${fullGrade(z.grade)}`,
+      detail: `ดูแลเขตรับผิดชอบที่ ${z.zone} ได้สะอาดเรียบร้อย มีคะแนนเฉลี่ยร้อยละ ${z.percent}`,
+      period: `ประจำสัปดาห์วันที่ ${thaiRange(week, wEnd)}`,
       include: true,
     })
   );
@@ -156,8 +216,9 @@ const buildCandidates = (
         key: `top-${z.zone}`,
         kind: "official",
         award: `ห้องเรียนสะอาดดีเยี่ยม อันดับที่ ${rank}`,
-        recipient: `นักเรียนชั้น ${z.grade}`,
-        detail: `${year} คะแนนการทำเวรเฉลี่ยร้อยละ ${z.percent}`,
+        recipient: `นักเรียนชั้น${fullGrade(z.grade)}`,
+        detail: `มีคะแนนการทำเวรเฉลี่ยร้อยละ ${z.percent}`,
+        period: year,
         include: true,
       });
     });
@@ -171,8 +232,9 @@ const buildCandidates = (
         key: `att-${i + 1}`,
         kind: "official",
         award: "ห้องเรียนมาทำเวรสม่ำเสมอ",
-        recipient: `นักเรียนชั้น ${g}`,
-        detail: `${year} มาทำเวรร้อยละ ${p}`,
+        recipient: `นักเรียนชั้น${fullGrade(g)}`,
+        detail: `มาทำเวรอย่างสม่ำเสมอ คิดเป็นร้อยละ ${p}`,
+        period: year,
         include: true,
       });
   });
@@ -191,8 +253,9 @@ const buildCandidates = (
         key: `imp-${x.z.zone}`,
         kind: "official",
         award: "ห้องเรียนพัฒนาดีเด่น",
-        recipient: `นักเรียนชั้น ${x.z.grade}`,
-        detail: `${year} คะแนนเวรเพิ่มขึ้นจากร้อยละ ${x.b} เป็นร้อยละ ${x.z.percent}`,
+        recipient: `นักเรียนชั้น${fullGrade(x.z.grade)}`,
+        detail: `มีคะแนนการทำเวรเพิ่มขึ้นจากร้อยละ ${x.b} เป็นร้อยละ ${x.z.percent}`,
+        period: year,
         include: true,
       })
     );
@@ -206,9 +269,10 @@ const buildCandidates = (
         key: `cc-${g.account}`,
         kind: "official",
         award: "สภานักเรียนตรวจเวรดีเด่น",
-        recipient: `สภานักเรียน ${g.account}`,
+        recipient: councilName(g.account),
         members: g.members.filter(Boolean).join("  ") || undefined,
-        detail: `${year} ตรวจเวรด้วยตนเองร้อยละ ${g.percent}`,
+        detail: `ปฏิบัติหน้าที่ตรวจเวรด้วยตนเอง คิดเป็นร้อยละ ${g.percent}`,
+        period: year,
         include: true,
       })
     );
@@ -290,7 +354,8 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
   const official = certs.map((c, i) => ({ c, i })).filter((x) => x.c.kind === "official");
   const input = "w-full min-w-0 rounded-xl border border-emerald-200 p-2 text-sm";
 
-  const List = ({ rows }: { rows: { c: Cert; i: number }[] }) => (
+  // เรียกเป็นฟังก์ชัน (ไม่ใช่ <List />) เพื่อให้ช่องพิมพ์ไม่หลุดโฟกัสทุกครั้งที่พิมพ์
+  const renderList = (rows: { c: Cert; i: number }[]) => (
     <div className="space-y-2">
       {rows.length === 0 && <p className="rounded-2xl bg-slate-50 p-3 text-sm text-slate-500">ยังไม่มีผู้ผ่านเกณฑ์ในช่วงนี้</p>}
       {rows.map(({ c, i }) => (
@@ -304,7 +369,7 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
               </div>
               <input className={input} value={c.recipient} onChange={(e) => set(i, { recipient: e.target.value })} aria-label="ชื่อผู้ได้รับ" />
               {c.members !== undefined && <input className={input} value={c.members} onChange={(e) => set(i, { members: e.target.value })} aria-label="รายชื่อสมาชิก" />}
-              <p className="text-xs text-slate-500">{c.detail}</p>
+              <p className="text-xs text-slate-500">{c.detail} · {c.period}</p>
             </div>
           </div>
         </div>
@@ -354,7 +419,7 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
             <input type="date" value={week} onChange={(e) => setWeek(weekStartOf(e.target.value || today))} className="rounded-xl border border-emerald-200 p-2 text-sm" />
           </label>
         </div>
-        <List rows={weekly} />
+        {renderList(weekly)}
         <button type="button" onClick={() => doPrint("weekly")} disabled={!weekly.some((x) => x.c.include)} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 font-bold text-white disabled:opacity-50 sm:w-auto">
           <Printer className="h-5 w-5" /> พิมพ์บัตรชมเชย
         </button>
@@ -375,7 +440,7 @@ export default function Certificates46({ inspections, schoolLogo }: { inspection
             </label>
           </div>
         </div>
-        <List rows={official} />
+        {renderList(official)}
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={() => doPrint("official")} disabled={!official.some((x) => x.c.include)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 font-bold text-white disabled:opacity-50 sm:flex-none">
             <Printer className="h-5 w-5" /> พิมพ์เกียรติบัตร
