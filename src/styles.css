@@ -210,3 +210,49 @@ button.bg-blue-600:active:not(:disabled), button.bg-violet-600:active:not(:disab
 .medal { box-shadow: 0 3px 0 rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.6); }
 
 .stat-3d { box-shadow: 0 6px 16px -12px rgba(15, 23, 42, 0.35), inset 0 -3px 0 rgba(15, 23, 42, 0.04); }
+
+/* ===== เกียรติบัตร (ขนาดตามความกว้างกรอบ ใช้ได้ทั้งตัวอย่างและตอนพิมพ์) ===== */
+.cert46-card {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 297 / 210;
+  width: 100%;
+  overflow: hidden;
+  background: #fffdf7;
+  color: #1f2937;
+  font-family: "Sarabun", "IBM Plex Sans Thai Looped", sans-serif;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.cert46-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+.cert46-ribbon {
+  position: absolute; top: 4.4%; left: 0; right: 0; text-align: center;
+  font-family: "Charm", "Sarabun", cursive; font-weight: 700; color: #fff;
+  font-size: 4.4cqw; line-height: 1.2; text-shadow: 0 0.25cqw 0 rgba(0, 0, 0, 0.25);
+}
+.cert46-no { position: absolute; top: 17%; left: 9%; font-size: 1.4cqw; color: #374151; }
+.cert46-body {
+  position: absolute; top: 17%; left: 15%; right: 15%; bottom: 7%;
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.9cqw;
+}
+.cert46-logo { height: 7.5cqw; width: auto; object-fit: contain; }
+.cert46-school { font-weight: 700; font-size: 2.5cqw; color: #065f46; line-height: 1.3; }
+.cert46-line { font-size: 2cqw; line-height: 1.35; }
+.cert46-name { font-family: "Charm", "Sarabun", cursive; font-weight: 700; font-size: 5cqw; color: #047857; line-height: 1.25; margin-top: 2.2cqw; padding-bottom: 0.4cqw; }
+.cert46-members { font-size: 1.8cqw; color: #374151; line-height: 1.35; }
+.cert46-award { font-weight: 700; font-size: 2.9cqw; color: #b45309; line-height: 1.35; }
+.cert46-detail { font-size: 1.85cqw; line-height: 1.35; }
+.cert46-date { font-size: 1.85cqw; margin-top: 0.6cqw; line-height: 1.35; }
+.cert46-from { margin-top: auto; font-weight: 700; font-size: 2.1cqw; color: #065f46; }
+.cert46-signs { margin-top: auto; display: flex; justify-content: space-around; width: 100%; font-size: 1.7cqw; line-height: 1.4; }
+.cert46-signline { width: 22cqw; height: 3.2cqw; margin: 0 auto 0.3cqw; border-bottom: 0.12cqw dotted #4b5563; }
+.cert46-preview { border-radius: 0.75rem; overflow: hidden; box-shadow: 0 6px 16px -10px rgba(6, 78, 59, 0.5); }
+
+#cert46-print { display: none; }
+@media print {
+  body.cert46-printing > *:not(#cert46-print) { display: none !important; }
+  #cert46-print { display: block; }
+  #cert46-print .cert46-card { width: 297mm; height: 210mm; aspect-ratio: auto; break-after: page; page-break-after: always; }
+  #cert46-print[data-kind="weekly"] .cert46-card { width: 210mm; height: 148.4mm; break-after: auto; page-break-after: auto; }
+  #cert46-print[data-kind="weekly"] .cert46-card:nth-of-type(even) { break-after: page; page-break-after: always; }
+}

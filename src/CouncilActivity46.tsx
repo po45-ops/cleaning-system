@@ -9,13 +9,14 @@ import { fetchServerSchedule, readStore, scheduleKey, ZONES } from "./CouncilSch
 import type { MonthlySchedule } from "./CouncilScheduleWidget";
 import { formatDateKey, parseLocalDate } from "./date-utils";
 import { addDays, schoolDays, thaiDate, todayKey, useData46 } from "./Duty46";
+import type { Data46 } from "./Duty46";
 
 type DayState = "self" | "other" | "unknown" | "missing";
 type DayRow = { date: string; zoneId: number; state: DayState; by?: string };
 
 const zoneLabel = (id: number) => ZONES.find((z) => z.id === id)?.label || `เขต ${id}`;
 
-const loadSchedule = async (year: number, month: number): Promise<MonthlySchedule | null> => {
+export const loadSchedule = async (year: number, month: number): Promise<MonthlySchedule | null> => {
   const key = scheduleKey(year, month);
   try {
     const s = await fetchServerSchedule(key);
@@ -26,7 +27,7 @@ const loadSchedule = async (year: number, month: number): Promise<MonthlySchedul
   return readStore()[key] ?? null;
 };
 
-const monthsBetween = (from: string, to: string) => {
+export const monthsBetween = (from: string, to: string) => {
   const out: { year: number; month: number }[] = [];
   const a = parseLocalDate(from);
   const end = parseLocalDate(to);
@@ -59,7 +60,90 @@ const presetRange = (key: string): [string, string] => {
   return [formatDateKey(new Date(d.getFullYear(), d.getMonth(), 1)), t];
 };
 
-type InspectionLite = { id: string | number; date: string; zoneId: string | number; status: string };
+export type InspectionLite = { id: string | number; date: string; zoneId: string | number; status: string };
+
+/** คำนวณว่าสภาแต่ละกลุ่มตรวจเองกี่วัน (ใช้ทั้งหน้านี้และหน้าเกียรติบัตร) */
+export function computeCouncilActivity(
+  data: Data46,
+  schedules: MonthlySchedule[],
+  inspections: InspectionLite[],
+  from: string,
+  to: string
+) {
+  const today = todayKey();
+  const holidays = new Set(data.holidays.map((h) => h.date));
+  const log = data.inspLog ?? [];
+  const logById = new Map(log.map((l) => [l.id, l]));
+  // ผลตรวจที่มีอยู่จริงในแต่ละวัน/เขต (ไม่นับที่ถูกตีกลับ)
+  const byDayZone = new Map<string, { id: string }[]>();
+  inspections.filter((i) => i.status !== "rejected").forEach((i) => {
+    const k = `${formatDateKey(i.date)}|${Number(i.zoneId)}`;
+    const arr = byDayZone.get(k) ?? [];
+    arr.push({ id: String(i.id) });
+    byDayZone.set(k, arr);
+  });
+  const end = to < today ? to : today;
+  // นับเฉพาะตั้งแต่วันที่ระบบเริ่มเก็บชื่อผู้ส่ง ข้อมูลก่อนหน้านั้นแยกไม่ได้ว่าใครส่ง จึงไม่นำมาตัดสิน
+  const logStart = log.length ? log.map((l) => l.date).sort()[0] : today;
+  const start = from > logStart ? from : logStart;
+  const days = start <= end ? schoolDays(start, end, holidays) : [];
+
+  // กลุ่ม: ใช้ข้อมูลจากตารางเวร (ชื่อบัญชี + ชื่อสมาชิกจริง)
+  const groups = new Map<string, { account: string; members: string[]; homeClass: string; rows: DayRow[]; elsewhere: DayRow[] }>();
+  for (const s of schedules) {
+    for (const g of s.groups) {
+      const account = g.accountId || g.id;
+      if (!groups.has(account)) groups.set(account, { account, members: g.members, homeClass: g.homeClass, rows: [], elsewhere: [] });
+    }
+  }
+  const assigned = new Set<string>();
+  for (const day of days) {
+    for (const s of schedules) {
+      const week = s.weeks.find((w) => w.start <= day && day <= w.end);
+      if (!week) continue;
+      for (const g of s.groups) {
+        const account = g.accountId || g.id;
+        const zoneId = s.assignments[week.id]?.[g.id];
+        if (!zoneId || assigned.has(`${account}|${day}`)) continue;
+        assigned.add(`${account}|${day}`);
+        const recs = byDayZone.get(`${day}|${zoneId}`) ?? [];
+        let state: DayState = "missing";
+        let by: string | undefined;
+        if (recs.length) {
+          const logged = recs.map((r) => logById.get(r.id)).filter(Boolean);
+          if (logged.some((l) => l!.by === account)) state = "self";
+          else if (logged.length) {
+            state = "other";
+            by = logged[logged.length - 1]!.by;
+          } else state = "unknown";
+        }
+        groups.get(account)!.rows.push({ date: day, zoneId, state, by });
+      }
+    }
+  }
+  // ตรวจเขตอื่นที่ไม่ใช่เขตของตัวเอง (ช่วยกลุ่มอื่น)
+  for (const l of log) {
+    if (l.date < start || l.date > end) continue;
+    const g = groups.get(l.by);
+    if (!g) continue;
+    const mine = g.rows.find((r) => r.date === l.date);
+    if (!mine || mine.zoneId !== l.zoneId) g.elsewhere.push({ date: l.date, zoneId: l.zoneId, state: "self" });
+  }
+  const list = [...groups.values()].map((g) => {
+    const self = g.rows.filter((r) => r.state === "self").length;
+    const other = g.rows.filter((r) => r.state === "other").length;
+    const unknown = g.rows.filter((r) => r.state === "unknown").length;
+    const missing = g.rows.filter((r) => r.state === "missing").length;
+    const known = g.rows.length - unknown;
+    const percent = known > 0 ? Math.round((self / known) * 100) : null;
+    const last = [...g.rows].reverse().find((r) => r.state === "self")?.date;
+    return { ...g, self, other, unknown, missing, known, percent, last };
+  });
+  list.sort((a, b) => (a.percent ?? 101) - (b.percent ?? 101) || a.account.localeCompare(b.account, "th"));
+  const unverified = log.filter((l) => !l.verified && l.date >= from && l.date <= end).length;
+  return { list, days: days.length, logStart, start, unverified };
+}
+
 
 export default function CouncilActivity46({ inspections }: { inspections: InspectionLite[] }) {
   const { data, error } = useData46();
@@ -79,81 +163,10 @@ export default function CouncilActivity46({ inspections }: { inspections: Inspec
     };
   }, [from, to]);
 
-  const result = useMemo(() => {
-    if (!data || !schedules) return null;
-    const today = todayKey();
-    const holidays = new Set(data.holidays.map((h) => h.date));
-    const log = data.inspLog ?? [];
-    const logById = new Map(log.map((l) => [l.id, l]));
-    // ผลตรวจที่มีอยู่จริงในแต่ละวัน/เขต (ไม่นับที่ถูกตีกลับ)
-    const byDayZone = new Map<string, { id: string }[]>();
-    inspections.filter((i) => i.status !== "rejected").forEach((i) => {
-      const k = `${formatDateKey(i.date)}|${Number(i.zoneId)}`;
-      const arr = byDayZone.get(k) ?? [];
-      arr.push({ id: String(i.id) });
-      byDayZone.set(k, arr);
-    });
-    const end = to < today ? to : today;
-    // นับเฉพาะตั้งแต่วันที่ระบบเริ่มเก็บชื่อผู้ส่ง ข้อมูลก่อนหน้านั้นแยกไม่ได้ว่าใครส่ง จึงไม่นำมาตัดสิน
-    const logStart = log.length ? log.map((l) => l.date).sort()[0] : today;
-    const start = from > logStart ? from : logStart;
-    const days = start <= end ? schoolDays(start, end, holidays) : [];
-
-    // กลุ่ม: ใช้ข้อมูลจากตารางเวร (ชื่อบัญชี + ชื่อสมาชิกจริง)
-    const groups = new Map<string, { account: string; members: string[]; homeClass: string; rows: DayRow[]; elsewhere: DayRow[] }>();
-    for (const s of schedules) {
-      for (const g of s.groups) {
-        const account = g.accountId || g.id;
-        if (!groups.has(account)) groups.set(account, { account, members: g.members, homeClass: g.homeClass, rows: [], elsewhere: [] });
-      }
-    }
-    const assigned = new Set<string>();
-    for (const day of days) {
-      for (const s of schedules) {
-        const week = s.weeks.find((w) => w.start <= day && day <= w.end);
-        if (!week) continue;
-        for (const g of s.groups) {
-          const account = g.accountId || g.id;
-          const zoneId = s.assignments[week.id]?.[g.id];
-          if (!zoneId || assigned.has(`${account}|${day}`)) continue;
-          assigned.add(`${account}|${day}`);
-          const recs = byDayZone.get(`${day}|${zoneId}`) ?? [];
-          let state: DayState = "missing";
-          let by: string | undefined;
-          if (recs.length) {
-            const logged = recs.map((r) => logById.get(r.id)).filter(Boolean);
-            if (logged.some((l) => l!.by === account)) state = "self";
-            else if (logged.length) {
-              state = "other";
-              by = logged[logged.length - 1]!.by;
-            } else state = "unknown";
-          }
-          groups.get(account)!.rows.push({ date: day, zoneId, state, by });
-        }
-      }
-    }
-    // ตรวจเขตอื่นที่ไม่ใช่เขตของตัวเอง (ช่วยกลุ่มอื่น)
-    for (const l of log) {
-      if (l.date < start || l.date > end) continue;
-      const g = groups.get(l.by);
-      if (!g) continue;
-      const mine = g.rows.find((r) => r.date === l.date);
-      if (!mine || mine.zoneId !== l.zoneId) g.elsewhere.push({ date: l.date, zoneId: l.zoneId, state: "self" });
-    }
-    const list = [...groups.values()].map((g) => {
-      const self = g.rows.filter((r) => r.state === "self").length;
-      const other = g.rows.filter((r) => r.state === "other").length;
-      const unknown = g.rows.filter((r) => r.state === "unknown").length;
-      const missing = g.rows.filter((r) => r.state === "missing").length;
-      const known = g.rows.length - unknown;
-      const percent = known > 0 ? Math.round((self / known) * 100) : null;
-      const last = [...g.rows].reverse().find((r) => r.state === "self")?.date;
-      return { ...g, self, other, unknown, missing, known, percent, last };
-    });
-    list.sort((a, b) => (a.percent ?? 101) - (b.percent ?? 101) || a.account.localeCompare(b.account, "th"));
-    const unverified = log.filter((l) => !l.verified && l.date >= from && l.date <= end).length;
-    return { list, days: days.length, logStart, start, unverified };
-  }, [data, schedules, inspections, from, to]);
+  const result = useMemo(
+    () => (data && schedules ? computeCouncilActivity(data, schedules, inspections, from, to) : null),
+    [data, schedules, inspections, from, to]
+  );
 
   const card = "rounded-3xl border border-emerald-100 bg-white p-4 sm:p-5";
   if (error) return <p className={card}>โหลดข้อมูลไม่สำเร็จ: {error}</p>;

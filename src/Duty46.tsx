@@ -155,7 +155,7 @@ export const schoolDays = (from: string, to: string, holidays: Set<string>) => {
   }
   return out;
 };
-const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
+export const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
 
 // ---------------------------------------------------------------- login
 export const login46 = async (who: "teacher" | "director", password: string, teacherId?: string) => {
@@ -349,7 +349,7 @@ const latestByDayZone = (inspections: Inspection46[], from: string, to: string) 
   return [...m.values()];
 };
 
-const zoneScores = (inspections: Inspection46[], from: string, to: string) =>
+export const zoneScores = (inspections: Inspection46[], from: string, to: string) =>
   ZONE_GRADES.map((g, idx) => {
     const list = latestByDayZone(inspections, from, to).filter((i) => Number(i.zoneId) === idx + 1);
     const sum = list.reduce((a, i) => a + (Number(i.score) || 0), 0);

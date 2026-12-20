@@ -73,6 +73,7 @@ import {
 } from "lucide-react";
 import { Char, StepHeader } from "./ui3d";
 import CouncilActivity46 from "./CouncilActivity46";
+import Certificates46 from "./Certificates46";
 import PublicDashboard from "./PublicDashboard";
 import CouncilOverviewCard from "./CouncilOverviewCard";
 import {
@@ -679,6 +680,7 @@ export default function App() {
   const [user, setUser] = useState<AuthUser | null>(readStoredAuthUser);
 
   const [activeTab, setActiveTab] = useState<AppTab>("overview");
+  const [evalTab, setEvalTab] = useState<"eval" | "cert">("eval");
   const [settingsTab, setSettingsTab] = useState<"passwords" | "teachers" | "students" | "holidays">("passwords");
   const [showLogin, setShowLogin] = useState(false);
   const [inspections, setInspections] = useState<InspectionRecord[]>([]);
@@ -1373,7 +1375,24 @@ export default function App() {
               <CouncilActivity46 inspections={inspections} />
             )}
             {user.role === "admin" && activeTab === "eval46" && (
+              <div className="mx-auto mb-4 grid max-w-md grid-cols-2 gap-1 rounded-2xl border border-emerald-100 bg-white p-1 shadow-sm">
+                {([["eval", "ผลการประเมิน"], ["cert", "เกียรติบัตร"]] as const).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setEvalTab(k)}
+                    className={`rounded-xl px-3 py-2 text-sm font-bold transition ${evalTab === k ? "nav-3d-active" : "text-slate-500"}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {user.role === "admin" && activeTab === "eval46" && evalTab === "eval" && (
               <ProjectEvaluation46 inspections={inspections} />
+            )}
+            {user.role === "admin" && activeTab === "eval46" && evalTab === "cert" && (
+              <Certificates46 inspections={inspections} schoolLogo={schoolLogo} />
             )}
             {user.role === "admin" && (activeTab === "users" || activeTab === "data46") && settingsTab === "passwords" && (
               <UserManagement
@@ -3877,7 +3896,7 @@ function ReportView({
   };
 
   const SEMESTER_AWARD_NOTE =
-    'รางวัลเกียรติยศ "ธงเขียว" และ "เกียรติบัตร" จะมอบให้แก่ห้องเรียนที่มีผลการประเมินอยู่ในระดับ "ดีเยี่ยม" (หรือมีคะแนนสูงสุดในรอบการประเมิน)';
+    'เกียรติบัตรจะมอบให้แก่ห้องเรียนที่มีผลการประเมินอยู่ในระดับ "ดีเยี่ยม" (หรือมีคะแนนสูงสุดในรอบการประเมิน)';
 
   const WORD_FEATURED_CANDIDATES = 10;
   const WORD_FEATURED_LIMIT = 7;
@@ -5753,8 +5772,7 @@ function ReportView({
                           </div>
                           <p className="font-bold mt-1">หมายเหตุ :</p>
                           <p className="leading-tight mt-1 ml-2">
-                            รางวัลเกียรติยศ "ธงเขียว" และ "เกียรติบัตร"
-                            จะมอบให้แก่ห้องเรียนที่มีผลการประเมินอยู่ในระดับ
+                            เกียรติบัตรจะมอบให้แก่ห้องเรียนที่มีผลการประเมินอยู่ในระดับ
                             "ดีเยี่ยม" (หรือมีคะแนนสูงสุดในรอบการประเมิน)
                           </p>
                           {lowCoverageNote() && (
