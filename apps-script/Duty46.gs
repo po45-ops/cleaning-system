@@ -16,6 +16,7 @@ const D46_SHEETS = {
   attendance: { name: 'Attendance', head: ['ID', 'Date', 'ZoneID', 'Present', 'Total', 'AbsentIDs', 'RecordedBy', 'Timestamp'] },
   duty: { name: 'DutyCheck', head: ['ID', 'Date', 'TeacherID', 'Comment', 'Timestamp', 'Type'] },
   ack: { name: 'Acknowledge', head: ['ID', 'WeekStart', 'PersonID', 'Role', 'Grade', 'Timestamp'] },
+  insplog: { name: 'InspectionLog', head: ['InspectionID', 'Date', 'ZoneID', 'RecordedBy', 'Verified', 'Timestamp'] },
 };
 const D46_PROP = 'DUTY46_CREDENTIALS_V1';
 const D46_TZ = 'Asia/Bangkok';
@@ -33,6 +34,7 @@ function route46Post_(action, data) {
       return d46GetData_(data, s46);
     }
     case 'saveAttendance46': return d46Need_(data, ['admin', 'student'], function (s) { return d46SaveAttendance_(data, s); });
+    case 'logInspection46': return d46Need_(data, ['admin', 'student'], function (s) { return d46LogInspection_(data, s); });
     case 'saveDuty46': return d46Need_(data, ['admin', 'student', 'teacher', 'director'], function (s) { return d46SaveDuty_(data, s); });
     case 'saveAck46': return d46Need_(data, ['teacher', 'director', 'admin'], function (s) { return d46SaveAck_(data, s); });
     case 'saveTable46': return d46Need_(data, ['admin'], function (s) { return d46SaveTable_(data, s); });
@@ -159,7 +161,12 @@ function d46GetData_(data, s) {
       return { id: String(r.StudentID), grade: String(r.Grade || ''), zoneId: Number(r.ZoneID), prefix: String(r.Prefix || ''), first: String(r.FirstName || ''), last: String(r.LastName || ''), active: String(r.Active).toUpperCase() !== 'FALSE' && String(r.Active) !== '0' };
     });
   }
-  if (s.role === 'admin') out.passwordSet = { teacher: !!creds.teacher, director: !!creds.director };
+  if (s.role === 'admin') {
+    out.passwordSet = { teacher: !!creds.teacher, director: !!creds.director };
+    out.inspLog = d46Rows_('insplog').map(function (r) {
+      return { id: String(r.InspectionID || ''), date: d46DateKey_(r.Date), zoneId: Number(r.ZoneID), by: String(r.RecordedBy || ''), verified: String(r.Verified) === 'yes' };
+    }).filter(function (r) { return r.id && r.date; });
+  }
   return json_({ status: 'success', data: out });
 }
 
@@ -175,7 +182,28 @@ function d46SaveAttendance_(data, s) {
   const present = Math.max(0, total - absent.length);
   return withWriteLock_(function () {
     d46Upsert_('attendance', function (r) { return d46DateKey_(r.Date) === date && Number(r.ZoneID) === zoneId; },
-      [date + '_' + zoneId, date, zoneId, present, total, absent.join(','), String(s.id || s.role), new Date()]);
+      [date + '_' + zoneId, date, zoneId, present, total, absent.join(','), d46Who_(data, s).by, new Date()]);
+    return json_({ status: 'success' });
+  });
+}
+
+// ผู้บันทึก: ถ้าเข้าระบบผ่านเซิร์ฟเวอร์ใช้บัญชีจาก session (เชื่อถือได้)
+// ถ้าเข้าแบบเดิมในเครื่อง (ยังไม่บังคับล็อกอิน) ใช้รหัสบัญชีที่หน้าเว็บส่งมา แล้วทำเครื่องหมายว่าไม่ได้ยืนยัน
+function d46Who_(data, s) {
+  if (s && s.id && s.id !== 'local') return { by: String(s.id), verified: 'yes' };
+  const claimed = safeCell_(String(data.councilId || '').trim().slice(0, 30));
+  return { by: claimed || 'local', verified: 'no' };
+}
+
+function d46LogInspection_(data, s) {
+  const id = String(data.inspectionId || '').slice(0, 40);
+  const date = d46DateKey_(data.date);
+  const zoneId = Number(data.zoneId);
+  if (!id || !date || !(zoneId >= 1 && zoneId <= 9)) return json_({ status: 'error', message: 'ข้อมูลไม่ครบ' });
+  const who = d46Who_(data, s);
+  return withWriteLock_(function () {
+    d46Upsert_('insplog', function (r) { return String(r.InspectionID) === id; },
+      [id, date, zoneId, who.by, who.verified, new Date()]);
     return json_({ status: 'success' });
   });
 }
