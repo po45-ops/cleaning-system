@@ -21,10 +21,13 @@ import {
   saveAttendance46,
   logInspection46,
   useHolidays46,
+  invalidate46,
 } from "./Duty46";
 import {
   AUTH_EXPIRED_EVENT,
   clearServerSession,
+  fetchAuthEnforced,
+  getServerToken,
   serverLogin,
   serverLogout,
 } from "./server-auth";
@@ -150,6 +153,8 @@ type LoginScreenProps = {
   setAdminCredential: React.Dispatch<
     React.SetStateAction<PasswordVerifier | null>
   >;
+  initialMode?: LoginMode;
+  initialStudentId?: string;
 };
 
 type StudentFormState = {
@@ -586,14 +591,41 @@ export default function App() {
     }
   }, [user]);
 
+  // หมดเวลาเข้าสู่ระบบ (เซิร์ฟเวอร์จำได้ 6 ชั่วโมง): ขึ้นหน้าเข้าสู่ระบบซ้อนทับ
+  // โดยไม่ล้างหน้าที่กำลังทำอยู่ (รูป คะแนน เช็กชื่อ ยังอยู่ครบ) เข้าแล้วกดส่งต่อได้เลย
+  const [needRelogin, setNeedRelogin] = useState(false);
+  const userRef = useRef(user);
+  userRef.current = user;
+
   useEffect(() => {
     const handleExpired = () => {
-      alert("หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบอีกครั้ง");
-      setUser(null);
+      if (userRef.current) setNeedRelogin(true);
     };
     window.addEventListener(AUTH_EXPIRED_EVENT, handleExpired);
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handleExpired);
   }, []);
+
+  // ตรวจตั้งแต่เปิดเว็บ / กลับมาเปิดแท็บ: ถ้ายังค้างสถานะล็อกอินแต่โทเค็นหมดแล้ว ให้เข้าสู่ระบบใหม่ก่อนเริ่มงาน
+  useEffect(() => {
+    if (!user || needRelogin) return;
+    let alive = true;
+    const check = async () => {
+      if (!alive || !userRef.current || getServerToken()) return;
+      const enforced = await fetchAuthEnforced();
+      if (alive && enforced && userRef.current && !getServerToken()) setNeedRelogin(true);
+    };
+    void check();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = window.setInterval(() => void check(), 60_000);
+    return () => {
+      alive = false;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.clearInterval(timer);
+    };
+  }, [user, needRelogin]);
 
   const [schoolLogo, setSchoolLogo] = useState<string>(() => {
     return localStorage.getItem("cleaning_school_logo") || "";
@@ -901,7 +933,11 @@ export default function App() {
       });
       const result = await response.json();
       if (result.status !== "success") {
-        alert("เกิดข้อผิดพลาดจากเซิร์ฟเวอร์: " + result.message);
+        alert(
+          result.code === "unauthenticated"
+            ? "ยังไม่ได้บันทึก เพราะหมดเวลาเข้าสู่ระบบ\nเข้าสู่ระบบใหม่ แล้วกดบันทึกอีกครั้ง"
+            : "เกิดข้อผิดพลาดจากเซิร์ฟเวอร์: " + result.message
+        );
         return false;
       }
       setInspections((current) =>
@@ -1025,6 +1061,35 @@ export default function App() {
 
   return (
     <div className="app-bg min-h-screen font-sans text-slate-800 pb-20 md:pb-24 print:bg-white print:pb-0">
+      {needRelogin && (
+        // หน้าเดิมยังอยู่ข้างหลัง จึงไม่เสียรูปหรือข้อมูลที่กรอกค้างไว้
+        <div className="fixed inset-0 z-[300] overflow-y-auto bg-white print:hidden">
+          <div className="mx-auto max-w-md px-4 pt-4 text-center">
+            <p className="rounded-2xl bg-amber-50 p-3 text-sm font-bold text-amber-800">
+              หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบอีกครั้ง
+              <br />
+              <span className="font-normal">ข้อมูลที่กรอกค้างไว้ยังอยู่ เข้าแล้วกดส่งต่อได้เลย</span>
+            </p>
+          </div>
+          <LoginScreen
+            onLogin={(next) => {
+              setUser(next);
+              setNeedRelogin(false);
+              invalidate46();
+            }}
+            onBack={() => {
+              setNeedRelogin(false);
+              setUser(null);
+            }}
+            initialMode={user.role === "admin" ? "admin" : user.role === "student" ? "student" : "staff"}
+            initialStudentId={user.role === "student" ? user.id ?? "" : ""}
+            schoolLogo={schoolLogo}
+            studentCredentials={studentCredentials}
+            adminCredential={adminCredential}
+            setAdminCredential={setAdminCredential}
+          />
+        </div>
+      )}
       <header className="header-3d text-white p-3 md:p-4 print:hidden sticky top-0 z-40">
         <div className="max-w-[1500px] mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
@@ -1440,9 +1505,11 @@ function LoginScreen({
   studentCredentials,
   adminCredential,
   setAdminCredential,
+  initialMode = "student",
+  initialStudentId = "",
 }: LoginScreenProps) {
-  const [loginMode, setLoginMode] = useState<LoginMode>("student");
-  const [studentId, setStudentId] = useState("");
+  const [loginMode, setLoginMode] = useState<LoginMode>(initialMode);
+  const [studentId, setStudentId] = useState(initialStudentId);
   const [studentPassword, setStudentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -1844,6 +1911,10 @@ function StudentForm({ onSave, inspections }: StudentFormProps) {
         setCheckedSpots([]);
         setImages([]);
         setTimeout(() => setMessage(""), 4000);
+      } else if (result.code === "unauthenticated") {
+        // หน้าเข้าสู่ระบบจะขึ้นซ้อนให้อัตโนมัติ รูปและคะแนนที่กรอกยังอยู่
+        setMessage("");
+        alert("ยังไม่ได้ส่ง เพราะหมดเวลาเข้าสู่ระบบ\nเข้าสู่ระบบใหม่ แล้วกด \"บันทึก\" อีกครั้ง (รูปและคะแนนยังอยู่ครบ)");
       } else {
         alert("เกิดข้อผิดพลาดจากเซิร์ฟเวอร์: " + result.message);
       }

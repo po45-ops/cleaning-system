@@ -99,4 +99,23 @@ describe("server-auth", () => {
     expect(expired).toHaveBeenCalled();
     expect(getServerToken()).toBeNull();
   });
+
+  it("signals expired sessions even when the local token is already gone", async () => {
+    const inner = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ status: "error", code: "unauthenticated" }));
+    vi.stubGlobal("fetch", inner);
+    (window as unknown as { fetch: typeof fetch }).fetch = inner as unknown as typeof fetch;
+    vi.resetModules();
+    const fresh = await import("./server-auth");
+    fresh.installServerAuth();
+    const expired = vi.fn();
+    window.addEventListener(fresh.AUTH_EXPIRED_EVENT, expired);
+    await window.fetch(API, {
+      method: "POST",
+      body: JSON.stringify({ action: "get46Data" }),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(expired).toHaveBeenCalled();
+  });
 });

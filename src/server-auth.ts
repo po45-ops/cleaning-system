@@ -54,6 +54,27 @@ const readSession = (): StoredSession | null => {
 
 export const getServerToken = (): string | null => readSession()?.token ?? null;
 
+/** เวลาที่เหลือของการเข้าสู่ระบบ (มิลลิวินาที) หรือ 0 ถ้าไม่มี/หมดแล้ว */
+export const serverSessionRemainingMs = (): number => {
+  const s = readSession();
+  return s ? Math.max(0, s.expiresAt - Date.now()) : 0;
+};
+
+/** ถามเซิร์ฟเวอร์ว่าเปิดบังคับเข้าสู่ระบบอยู่หรือไม่ (null = ติดต่อไม่ได้) */
+export const fetchAuthEnforced = async (): Promise<boolean | null> => {
+  try {
+    const response = await fetch(DATA_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "authStatus" }),
+    });
+    const result = (await response.json()) as { status?: string; enforced?: boolean };
+    return result.status === "success" ? Boolean(result.enforced) : null;
+  } catch {
+    return null;
+  }
+};
+
 export const clearServerSession = (): void => {
   try {
     localStorage.removeItem(SESSION_KEY);
@@ -157,26 +178,27 @@ export const installServerAuth = (): void => {
     }
 
     let nextInit = init;
-    let hasToken = false;
+    let watchAuth = false;
     try {
       const payload = JSON.parse(init.body) as Record<string, unknown>;
       const token = getServerToken();
-      if (
-        payload &&
-        typeof payload === "object" &&
-        token &&
-        payload.action !== "login" &&
-        payload.action !== "logout"
-      ) {
-        hasToken = true;
-        nextInit = { ...init, body: JSON.stringify({ ...payload, token }) };
+      const isAuthCall =
+        payload?.action === "login" ||
+        payload?.action === "logout" ||
+        payload?.action === "login46" ||
+        payload?.action === "authStatus";
+      if (payload && typeof payload === "object" && !isAuthCall) {
+        // เฝ้าดูทุกคำขอที่ต้องล็อกอิน แม้โทเค็นในเครื่องหมดอายุไปแล้ว (ไม่มีโทเค็นแนบ)
+        // เพื่อให้หน้าเว็บขึ้นหน้าเข้าสู่ระบบใหม่ แทนการแจ้ง error ค้างไว้
+        watchAuth = true;
+        if (token) nextInit = { ...init, body: JSON.stringify({ ...payload, token }) };
       }
     } catch {
       // Not JSON (for example a Messenger webhook) - leave it untouched.
     }
 
     const response = await originalFetch(input, nextInit);
-    if (hasToken) {
+    if (watchAuth) {
       response
         .clone()
         .json()
